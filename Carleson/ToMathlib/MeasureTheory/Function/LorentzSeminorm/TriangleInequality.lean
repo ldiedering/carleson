@@ -360,4 +360,55 @@ theorem eLorentzNorm_add_le_of_disjoint_support [ContinuousAdd ε]
     congr
     rw [distribution_add h hg]
 
+section Sub
+
+variable {E : Type*} [NormedAddCommGroup E] [SigmaFinite μ]
+
+theorem eLorentzNorm_sub_le' (f g : α → E) :
+    eLorentzNorm (f - g) p q μ
+      ≤ LorentzAddConst p q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
+  simpa only [sub_eq_add_neg, eLorentzNorm_neg] using eLorentzNorm_add_le' (f := f) (g := -g)
+
+theorem eLorentzNorm_sub_le (f g : α → E) (one_le_q : 1 ≤ q) (q_le_p : q ≤ p) :
+    eLorentzNorm (f - g) p q μ ≤ eLorentzNorm f p q μ + eLorentzNorm g p q μ := by
+  simpa only [sub_eq_add_neg, eLorentzNorm_neg] using
+    eLorentzNorm_add_le (f := f) (g := -g) one_le_q q_le_p
+
+theorem MemLorentz.sub {f g : α → E} (hf : MemLorentz f p q μ) (hg : MemLorentz g p q μ) :
+    MemLorentz (f - g) p q μ := by
+  rw [sub_eq_add_neg]
+  exact hf.add hg.neg
+
+end Sub
+
+section Sum
+
+variable {ε' : Type*} [TopologicalSpace ε'] [ESeminormedAddCommMonoid ε'] [ContinuousAdd ε']
+  [SigmaFinite μ] {ι : Type*}
+
+theorem eLorentzNorm_sum_le {f : ι → α → ε'} {s : Finset ι} (one_le_q : 1 ≤ q) (q_le_p : q ≤ p) :
+    eLorentzNorm (∑ i ∈ s, f i) p q μ ≤ ∑ i ∈ s, eLorentzNorm (f i) p q μ := by
+  apply Finset.le_sum_of_subadditive (fun f : α → ε' ↦ eLorentzNorm f p q μ)
+    eLorentzNorm_zero.le (fun f g ↦ eLorentzNorm_add_le one_le_q q_le_p)
+
+theorem memLorentz_finsetSum (s : Finset ι) {f : ι → α → ε'}
+    (hf : ∀ i ∈ s, MemLorentz (f i) p q μ) :
+    MemLorentz (fun a ↦ ∑ i ∈ s, f i a) p q μ := by
+  classical
+  revert hf
+  refine Finset.induction_on s ?_ ?_
+  · simp
+  · intro i s his ih hf
+    simp only [his, Finset.sum_insert, not_false_iff]
+    exact (hf i (s.mem_insert_self i)).add (ih fun j hj ↦ hf j (Finset.mem_insert_of_mem hj))
+
+theorem memLorentz_finsetSum' (s : Finset ι) {f : ι → α → ε'}
+    (hf : ∀ i ∈ s, MemLorentz (f i) p q μ) :
+    MemLorentz (∑ i ∈ s, f i) p q μ := by
+  convert memLorentz_finsetSum s hf using 1
+  ext x
+  simp
+
+end Sum
+
 end MeasureTheory

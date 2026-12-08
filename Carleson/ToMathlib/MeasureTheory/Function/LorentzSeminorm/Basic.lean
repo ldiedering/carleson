@@ -631,4 +631,97 @@ lemma MemLorentz.of_bound [IsFiniteMeasure μ] {f : α → E} (hf : AEStronglyMe
 
 end Const
 
+section EnormRpow
+
+variable {ε : Type*} [TopologicalSpace ε] [ContinuousENorm ε]
+
+theorem eLorentzNorm_enorm_rpow (f : α → ε) (hf : AEStronglyMeasurable f μ) {r : ℝ} (hr : 0 < r) :
+    eLorentzNorm (‖f ·‖ₑ ^ r) p q μ
+      = eLorentzNorm f (p * ENNReal.ofReal r) (q * ENNReal.ofReal r) μ ^ r := by
+  have hg : AEStronglyMeasurable (‖f ·‖ₑ ^ r) μ := by fun_prop
+  have hR0 : ENNReal.ofReal r ≠ 0 := by simpa using hr
+  have hRtop : ENNReal.ofReal r ≠ ∞ := ENNReal.ofReal_ne_top
+  have hd (t : ℝ≥0∞) : distribution (‖f ·‖ₑ ^ r) t μ = distribution f (t ^ r⁻¹) μ :=
+    distribution_enorm_rpow f hr
+  by_cases p_zero : p = 0
+  · simp [p_zero, hf, hg, ENNReal.zero_rpow_of_pos hr]
+  by_cases q_zero : q = 0
+  · simp [q_zero, hf, hg, ENNReal.zero_rpow_of_pos hr]
+  have hqR0 : q * ENNReal.ofReal r ≠ 0 := mul_ne_zero q_zero hR0
+  by_cases p_top : p = ∞
+  · have hess : eLpNormEssSup (‖f ·‖ₑ ^ r) μ = eLpNormEssSup f μ ^ r := by
+      simp only [eLpNormEssSup_eq_essSup_enorm, enorm_eq_self]
+      have h_rpow_mono := ENNReal.strictMono_rpow_of_pos hr
+      have h_rpow_surj := (ENNReal.rpow_left_bijective hr.ne.symm).2
+      let iso := h_rpow_mono.orderIsoOfSurjective _ h_rpow_surj
+      exact (iso.essSup_apply (fun x ↦ ‖f x‖ₑ) μ).symm
+    have hpR : p * ENNReal.ofReal r = ∞ := by rw [p_top, ENNReal.top_mul hR0]
+    rw [hpR]
+    by_cases q_top : q = ∞
+    · rw [p_top, q_top, ENNReal.top_mul hR0, eLorentzNorm_exponent_top_top hg,
+        eLorentzNorm_exponent_top_top hf, hess]
+    have hqRtop : q * ENNReal.ofReal r ≠ ∞ := ENNReal.mul_ne_top q_top hRtop
+    simp only [eLorentzNorm, hf, hg, p_top, q_zero, q_top, hqR0, hqRtop, hess, ↓reduceIte,
+      ENNReal.top_ne_zero]
+    rw [ENNReal.mul_rpow_of_nonneg _ _ hr.le, ENNReal.top_rpow_of_pos hr]
+  have hpR0 : p * ENNReal.ofReal r ≠ 0 := mul_ne_zero p_zero hR0
+  have hpRtop : p * ENNReal.ofReal r ≠ ∞ := ENNReal.mul_ne_top p_top hRtop
+  have hpR : (p * ENNReal.ofReal r).toReal = p.toReal * r := by
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hr.le]
+  have hpos : 0 < p.toReal := ENNReal.toReal_pos p_zero p_top
+  have hcoe (s : ℝ≥0) : ((s : ℝ≥0∞) ^ r) ^ r⁻¹ = s := ENNReal.rpow_rpow_inv hr.ne' _
+  by_cases q_top : q = ∞
+  · rw [q_top, ENNReal.top_mul hR0, eLorentzNorm_exponent_top_right hg p_zero p_top,
+      eLorentzNorm_exponent_top_right hf hpR0 hpRtop, hpR]
+    simp only [hd]
+    -- the identity `s * d_f(s) ^ (1 / (p r)) = (s ^ r * d_f(s) ^ (1 / p)) ^ (1 / r)`
+    have key (s : ℝ≥0∞) : s * distribution f s μ ^ (p.toReal * r)⁻¹
+        = (s ^ r * distribution f s μ ^ p.toReal⁻¹) ^ r⁻¹ := by
+      rw [ENNReal.mul_rpow_of_nonneg _ _ (by positivity), ENNReal.rpow_rpow_inv hr.ne',
+        ← ENNReal.rpow_mul, mul_inv]
+    apply le_antisymm
+    · refine iSup_le fun t ↦ ?_
+      have ht : ((t : ℝ≥0∞) ^ r⁻¹) = ((t ^ r⁻¹ : ℝ≥0) : ℝ≥0∞) :=
+        (ENNReal.coe_rpow_of_nonneg _ (by positivity)).symm
+      calc (t : ℝ≥0∞) * distribution f ((t : ℝ≥0∞) ^ r⁻¹) μ ^ p.toReal⁻¹
+        _ = (((t ^ r⁻¹ : ℝ≥0) : ℝ≥0∞) * distribution f ((t ^ r⁻¹ : ℝ≥0) : ℝ≥0∞) μ
+              ^ (p.toReal * r)⁻¹) ^ r := by
+          rw [key, ← ht, ENNReal.rpow_inv_rpow hr.ne', ENNReal.rpow_inv_rpow hr.ne']
+        _ ≤ _ := ENNReal.rpow_le_rpow (le_iSup (fun s : ℝ≥0 ↦
+              (s : ℝ≥0∞) * distribution f s μ ^ (p.toReal * r)⁻¹) _) hr.le
+    · rw [← ENNReal.rpow_le_rpow_iff (inv_pos.mpr hr), ENNReal.rpow_rpow_inv hr.ne']
+      refine iSup_le fun s ↦ ?_
+      rw [key]
+      refine ENNReal.rpow_le_rpow ?_ (by positivity)
+      have hs : ((s : ℝ≥0∞) ^ r) = ((s ^ r : ℝ≥0) : ℝ≥0∞) :=
+        (ENNReal.coe_rpow_of_nonneg _ hr.le).symm
+      calc (s : ℝ≥0∞) ^ r * distribution f s μ ^ p.toReal⁻¹
+        _ = ((s ^ r : ℝ≥0) : ℝ≥0∞) * distribution f (((s ^ r : ℝ≥0) : ℝ≥0∞) ^ r⁻¹) μ
+              ^ p.toReal⁻¹ := by rw [← hs, hcoe]
+        _ ≤ _ := le_iSup (fun t : ℝ≥0 ↦
+              (t : ℝ≥0∞) * distribution f ((t : ℝ≥0∞) ^ r⁻¹) μ ^ p.toReal⁻¹) _
+  have hqRtop : q * ENNReal.ofReal r ≠ ∞ := ENNReal.mul_ne_top q_top hRtop
+  have hqR : (q * ENNReal.ofReal r).toReal = q.toReal * r := by
+    rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hr.le]
+  have hqpos : 0 < q.toReal := ENNReal.toReal_pos q_zero q_top
+  rw [eLorentzNorm_eq_lintegral_distribution hg p_zero p_top q_zero q_top,
+    eLorentzNorm_eq_lintegral_distribution hf hpR0 hpRtop hqR0 hqRtop, hpR, hqR,
+    ← ENNReal.rpow_mul]
+  have hexp : (q.toReal * r)⁻¹ * r = q.toReal⁻¹ := by field_simp
+  rw [hexp]
+  congr 1
+  simp only [hd]
+  rw [lintegral_nnreal_comp_rpow hr (fun e ↦ e ^ (q.toReal - 1) *
+      distribution f (e ^ r⁻¹) μ ^ (q.toReal / p.toReal)), mul_assoc p,
+    ← lintegral_const_mul' _ _ hRtop]
+  congr 1
+  apply lintegral_congr_ae
+  filter_upwards [Measure.ae_ne volume 0] with s hs
+  have hs' : (s : ℝ≥0∞) ≠ 0 := by simpa using hs
+  rw [hcoe, ← ENNReal.rpow_mul, ← mul_assoc, mul_assoc (ENNReal.ofReal r),
+    ← ENNReal.rpow_add _ _ hs' ENNReal.coe_ne_top, mul_div_mul_right _ _ hr.ne', mul_assoc,
+    show r - 1 + r * (q.toReal - 1) = q.toReal * r - 1 by ring]
+
+end EnormRpow
+
 end MeasureTheory

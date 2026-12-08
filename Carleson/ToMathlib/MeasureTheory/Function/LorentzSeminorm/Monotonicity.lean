@@ -212,6 +212,41 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε] {r₁ r₂ : ℝ≥0�
   exact ENNReal.rpow_lt_top_of_nonneg (toReal_inv_sub_toReal_inv_nonneg r₁_pos.ne' r₁_le_r₂)
     (ENNReal.div_ne_top r₁_ne_top p_zero)
 
+/-- A function in `L^{p,q}` with `p ≠ 0` and `q ≠ 0` is almost everywhere finite. -/
+theorem MemLorentz.ae_ne_top [TopologicalSpace ε] {f : α → ε} (hf : MemLorentz f p q μ)
+    (p_ne_zero : p ≠ 0) (q_ne_zero : q ≠ 0) :
+    ∀ᵐ x ∂μ, ‖f x‖ₑ ≠ ∞ := by
+  have hm := hf.aestronglyMeasurable
+  replace hf : eLorentzNorm f p ∞ μ < ∞ :=
+    hf.mono_exponent_right (pos_iff_ne_zero.mpr q_ne_zero) le_top
+  by_cases p_top : p = ∞
+  · rw [p_top, eLorentzNorm_exponent_top_top hm] at hf
+    simp_rw [← lt_top_iff_ne_top]
+    exact ae_lt_of_essSup_lt hf
+  rw [ae_iff]
+  simp only [ne_eq, not_not]
+  set A := {x | ‖f x‖ₑ = ∞}
+  set C := eLorentzNorm f p ∞ μ
+  have hp : 0 < p.toReal⁻¹ := inv_pos.mpr (ENNReal.toReal_pos p_ne_zero p_top)
+  -- `μ A ^ (1 / p) ≤ C / (n + 1)` for all `n`
+  have hle (n : ℕ) : μ A ^ p.toReal⁻¹ ≤ C * ((n : ℝ≥0∞) + 1)⁻¹ := by
+    rw [← ENNReal.div_eq_inv_mul.trans (mul_comm _ _),
+      ENNReal.le_div_iff_mul_le (by simp) (by simp), mul_comm]
+    have := mul_distribution_rpow_le_eLorentzNorm_exponent_top_right hm p_ne_zero p_top (n + 1)
+    push_cast at this
+    refine le_trans ?_ this
+    gcongr
+    exact measure_mono fun x (hx : ‖f x‖ₑ = ∞) ↦ by
+      simp only [Set.mem_ofPred_eq, hx]
+      exact ENNReal.coe_lt_top
+  have hlim : Filter.Tendsto (fun n : ℕ ↦ C * ((n : ℝ≥0∞) + 1)⁻¹) Filter.atTop (nhds 0) := by
+    rw [← mul_zero C]
+    refine ENNReal.Tendsto.const_mul ?_ (.inr hf.ne)
+    have := (Filter.tendsto_add_atTop_iff_nat 1).2 ENNReal.tendsto_inv_nat_nhds_zero
+    simpa using this
+  have h0 : μ A ^ p.toReal⁻¹ = 0 := le_antisymm (ge_of_tendsto' hlim hle) zero_le
+  simpa [ENNReal.rpow_eq_zero_iff, hp, hp.not_gt] using h0
+
 section ContinuousENorm
 
 variable {ε : Type*} [TopologicalSpace ε] [ContinuousENorm ε]

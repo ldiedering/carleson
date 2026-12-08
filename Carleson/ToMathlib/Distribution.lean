@@ -619,6 +619,12 @@ lemma distribution_smul_measure [ENorm ε] {f : α → ε} (c : ℝ≥0∞) :
     distribution f t (c • μ) = c * distribution f t μ := by
   simp [distribution]
 
+lemma distribution_enorm_rpow [ENorm ε] (f : α → ε) {r : ℝ} (hr : 0 < r) :
+    distribution (‖f ·‖ₑ ^ r) t μ = distribution f (t ^ r⁻¹) μ := by
+  simp only [distribution, enorm_eq_self]
+  congr with x
+  exact (ENNReal.rpow_inv_lt_iff hr).symm
+
 @[simp]
 lemma distribution_add_measure [ENorm ε] {f : α → ε} {ν : Measure α} :
     distribution f t (μ + ν) = distribution f t μ + distribution f t ν := by
