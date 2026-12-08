@@ -13,8 +13,9 @@ This file contains the behaviour of `eLorentzNorm` under scalar multiplication, 
 * `eLorentzNorm_const_smul`: `eLorentzNorm (c • f) p q μ = ‖c‖ₑ * eLorentzNorm f p q μ` for
   scalars in a normed division ring acting isometrically.
 * `eLorentzNorm_const_smul_le`: the corresponding inequality for bounded scalar actions.
-* `eLorentzNorm_nnreal_smul`: the corresponding equality for `ℝ≥0` acting on an enormed monoid.
-* `MemLorentz.const_smul`, `MemLorentz.const_mul`.
+* `eLorentzNorm_const_smul_nnreal`: the corresponding equality for `ℝ≥0` acting on an enormed
+  monoid.
+* `MemLorentz.const_smul`, `MemLorentz.const_mul`, `MemLorentz.const_smul_nnreal`.
 -/
 
 -- Upstreaming status: ready, modulo the upstreaming of `LorentzSeminorm.Basic`
@@ -132,21 +133,24 @@ end NormSMulClass
 
 section NNReal
 
-variable [TopologicalSpace ε] [ESeminormedAddMonoid ε] [SMul ℝ≥0 ε] [ENormSMulClass ℝ≥0 ε]
-  [ContinuousConstSMul ℝ≥0 ε] {f : α → ε}
+variable [TopologicalSpace ε] [ESeminormedAddMonoid ε] [MulActionWithZero ℝ≥0 ε]
+  [ContinuousConstSMul ℝ≥0 ε] [ENormSMulClass ℝ≥0 ε] {f : α → ε}
 
-theorem eLorentzNorm_nnreal_smul (hf : AEStronglyMeasurable f μ) (c : ℝ≥0) :
+theorem eLorentzNorm_const_smul_nnreal {c : ℝ≥0} :
     eLorentzNorm (c • f) p q μ = ‖c‖ₑ * eLorentzNorm f p q μ := by
   obtain rfl | hc := eq_or_ne c 0
-  · rw [enorm_zero, zero_mul]
-    exact eLorentzNorm_zero_of_ae_enorm_zero' (hf.const_smul 0)
-      (Eventually.of_forall fun x ↦ by simp [enorm_smul])
+  · simp
+  by_cases hf : AEStronglyMeasurable f μ; swap
+  · have hcf : ¬ AEStronglyMeasurable (c • f) μ := by
+      rwa [aestronglyMeasurable_const_smul_iff₀ hc (f := f)]
+    rw [eLorentzNorm_of_not_aestronglyMeasurable hf, eLorentzNorm_of_not_aestronglyMeasurable hcf,
+      ENNReal.mul_top (by simpa using hc)]
   exact eLorentzNorm_eq_mul_of_enorm_eq_mul hc hf (hf.const_smul c) fun x ↦ by
     simp [enorm_smul]
 
-theorem MemLorentz.nnreal_smul (hf : MemLorentz f p q μ) (c : ℝ≥0) :
+theorem MemLorentz.const_smul_nnreal (hf : MemLorentz f p q μ) (c : ℝ≥0) :
     MemLorentz (c • f) p q μ := by
-  rw [memLorentz_iff, eLorentzNorm_nnreal_smul hf.aestronglyMeasurable]
+  rw [memLorentz_iff, eLorentzNorm_const_smul_nnreal]
   exact ENNReal.mul_lt_top enorm_lt_top hf
 
 end NNReal

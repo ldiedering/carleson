@@ -2,7 +2,8 @@ module
 
 public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.Basic
 public import Carleson.ToMathlib.Order.ConditionallyCompleteLattice.Basic
-public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Monotonicity
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.CompareExp
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Indicator
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Rearrangement
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.SMul
 
@@ -105,7 +106,9 @@ lemma wnorm_mono_enorm_ae [TopologicalSpace ε] {ε' : Type*} [TopologicalSpace 
 theorem wnorm_indicator_const {ε} [TopologicalSpace ε] [ESeminormedAddMonoid ε] {a : ε}
     {s : Set α} (hs : MeasurableSet s) (h₀ : p ≠ 0) (h₁ : p ≠ ⊤) :
     wnorm (s.indicator fun _ ↦ a) p μ = ‖a‖ₑ * μ s ^ p.toReal⁻¹ := by
-  rw [← eLorentzNorm_eq_wnorm, eLorentzNorm_indicator_const_exponent_top_right hs h₀ h₁]
+  rw [← eLorentzNorm_eq_wnorm,
+    eLorentzNorm_indicator_const hs.nullMeasurableSet h₀ h₁ ENNReal.top_ne_zero]
+  simp
 
 lemma wnorm_iSup_of_monotone {α : Type*} [MeasurableSpace α] {p : ℝ≥0∞} (hp : p ≠ 0)
     (f : ℕ → α → ℝ≥0∞) (hf : Monotone f) (μ : Measure α) (hf' : ∀ n, AEMeasurable (f n) μ) :
@@ -182,9 +185,9 @@ variable [NormedAddCommGroup E] [MulActionWithZero 𝕜 E] [NormSMulClass 𝕜 E
 
 variable {ε' : Type*} [TopologicalSpace ε'] [ESeminormedAddCommMonoid ε']
   [Module ℝ≥0 ε'] [ENormSMulClass ℝ≥0 ε'] [ContinuousConstSMul ℝ≥0 ε'] in
-lemma wnorm_const_smul_le {f : α → ε'} (hf : AEStronglyMeasurable f μ) (k : ℝ≥0) :
+lemma wnorm_const_smul_le {f : α → ε'} (k : ℝ≥0) :
     wnorm (k • f) p μ ≤ ‖k‖ₑ * wnorm f p μ :=
-  (eLorentzNorm_nnreal_smul hf k).le
+  eLorentzNorm_const_smul_nnreal.le
 
 omit [NormSMulClass 𝕜 E] in
 lemma wnorm_const_smul_le' [IsBoundedSMul 𝕜 E] {f : α → E} (k : 𝕜) :

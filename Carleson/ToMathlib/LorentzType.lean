@@ -543,12 +543,11 @@ lemma HasRestrictedWeakType.hasLorentzType [SigmaFinite μ] {𝕂 : Type*}
     constructor
     · apply T_meas
       rw [memLorentz_iff_memLorentz_embedRCLike, memLorentz_iff,
-        eLorentzNorm_indicator_const_eq_ite hF]
-      simp only [one_ne_zero, ↓reduceIte, one_ne_top, enorm_NNReal, ENNReal.coe_one, mul_one,
-        div_one, toReal_one, inv_one, ENNReal.rpow_one]
+        eLorentzNorm_indicator_const_eq_ite hF.nullMeasurableSet]
       split_ifs
       · simp
-      have : 0 ≤ p.toReal⁻¹ := by simp
+      have : 0 ≤ 1 / p.toReal := by positivity
+      simp only [div_one, ENNReal.toReal_one, ENNReal.rpow_one]
       finiteness
     · convert this.2
       ext x

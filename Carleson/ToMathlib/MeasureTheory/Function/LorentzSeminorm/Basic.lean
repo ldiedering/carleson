@@ -4,6 +4,8 @@ public import Carleson.ToMathlib.Analysis.SpecialFunctions.Integrals.Basic
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Defs
 public import Carleson.ToMathlib.MeasureTheory.Integral.Layercake
 public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.Basic
+public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
+public import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 public import Carleson.ToMathlib.MeasureTheory.Function.LpNorm.Misc
 public import Carleson.ToMathlib.Topology.ContinuousOn
 
@@ -19,8 +21,16 @@ This file contains basic properties of `eLorentzNorm`, analogous to those of `eL
   the almost everywhere class of `‖f‖ₑ`.
 * `eLorentzNorm_eq_zero_iff`: for `p ≠ 0` and `q ≠ 0`, the Lorentz seminorm of `f` vanishes iff
   `f` is almost everywhere zero.
+* `eLorentzNorm_congr_distribution`: the Lorentz seminorm only depends on the measurability of a
+  function and on its distribution function.
 * `eLorentzNorm_eq_eLpNorm`: `eLorentzNorm f p p μ = eLpNorm f p μ`.
-* `eLorentzNorm_indicator_const`: the Lorentz seminorm of `s.indicator fun _ ↦ a`.
+* `eLorentzNorm_const`: the Lorentz seminorm of a constant function.
+* `eLorentzNorm_enorm_rpow`: `‖ ‖f‖ₑ ^ r ‖_{L^{p,q}} = ‖f‖_{L^{pr,qr}} ^ r`.
+* operations on the measure: `eLorentzNorm_mono_measure`, `eLorentzNorm_add_measure_le`,
+  `eLorentzNorm_smul_measure_of_ne_zero`, `eLorentzNorm_map_measure`.
+
+Results about indicator functions are in `LorentzSeminorm.Indicator`, results about trimmed measures
+in `LorentzSeminorm.Trim`.
 -/
 
 -- Upstreaming status: more analogues to mathlib lemmas about eLpNorm could be added
@@ -33,7 +43,8 @@ open TopologicalSpace MeasureTheory Filter
 
 open scoped NNReal ENNReal Topology
 
-variable {α ε ε' E F G : Type*} {m m0 : MeasurableSpace α} {p q : ℝ≥0∞} {μ : Measure α} [ENorm ε]
+variable {α β ε ε' E F G : Type*} {m m0 : MeasurableSpace α} {mβ : MeasurableSpace β}
+  {p q : ℝ≥0∞} {μ ν : Measure α} [ENorm ε]
   [ENorm ε'] [NormedAddCommGroup E] [NormedAddCommGroup F] [NormedAddCommGroup G]
 
 namespace MeasureTheory
@@ -228,13 +239,13 @@ theorem memLorentz_norm_iff {f : α → E} (hf : AEStronglyMeasurable f μ) :
     MemLorentz (fun x ↦ ‖f x‖) p q μ ↔ MemLorentz f p q μ :=
   ⟨fun h ↦ by rw [memLorentz_iff, ← eLorentzNorm_norm _ hf]; exact h, fun h ↦ h.norm⟩
 
-theorem memLorentz_top_of_bound_enorm [TopologicalSpace ε] {f : α → ε}
+theorem memLorentz_top_top_of_bound_enorm [TopologicalSpace ε] {f : α → ε}
     (hf : AEStronglyMeasurable f μ) (C : ℝ≥0) (hfC : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ C) :
     MemLorentz f ∞ ∞ μ := by
   rw [memLorentz_iff, eLorentzNorm_exponent_top_top hf]
   exact eLpNormEssSup_lt_top_of_ae_enorm_bound hfC
 
-theorem memLorentz_top_of_bound {f : α → E} (hf : AEStronglyMeasurable f μ) (C : ℝ)
+theorem memLorentz_top_top_of_bound {f : α → E} (hf : AEStronglyMeasurable f μ) (C : ℝ)
     (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) : MemLorentz f ∞ ∞ μ := by
   rw [memLorentz_iff, eLorentzNorm_exponent_top_top hf]
   exact eLpNormEssSup_lt_top_of_ae_bound hfC
@@ -412,29 +423,39 @@ lemma memLorentz_iff_memLp {f : α → ε'} : MemLorentz f p p μ ↔ MemLp f p 
   ⟨fun h ↦ (eLorentzNorm_eq_eLpNorm h.aestronglyMeasurable).symm.trans_lt h,
     fun h ↦ (eLorentzNorm_eq_eLpNorm h.aestronglyMeasurable).trans_lt h⟩
 
-section Indicator
+section StepDistribution
 
-variable {ε : Type*} [TopologicalSpace ε] [ESeminormedAddMonoid ε] {a : ε} {s : Set α}
-
-lemma eLorentzNorm'_indicator_const (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞)
-    (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ∞) :
-    eLorentzNorm' (s.indicator fun _ ↦ a) p q μ
-      = ‖a‖ₑ * (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ := by
+/-- The Lorentz seminorm of a function whose distribution function is the step function
+`t ↦ m * 1_{t < A}`, e.g. a constant function or the indicator function of a constant. -/
+lemma eLorentzNorm'_of_distribution_eq_indicator {f : α → ε} {A m : ℝ≥0∞}
+    (hd : ∀ t, distribution f t μ = (Set.Iio A).indicator (fun _ ↦ m) t)
+    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0) :
+    eLorentzNorm' f p q μ = A * (p / q) ^ (1 / q.toReal) * m ^ (1 / p.toReal) := by
   have hp : 0 < p.toReal := ENNReal.toReal_pos p_ne_zero p_ne_top
+  rcases eq_or_ne q ∞ with rfl | q_ne_top
+  · have hp' : 0 < p.toReal⁻¹ := inv_pos.mpr hp
+    simp only [ENNReal.div_top, ENNReal.toReal_top, div_zero, ENNReal.rpow_zero, mul_one, one_div]
+    rw [eLorentzNorm'_exponent_top_right]
+    calc ⨆ t : ℝ≥0, (t : ℝ≥0∞) * distribution f t μ ^ p.toReal⁻¹
+      _ = ⨆ (t : ℝ≥0) (_ : (t : ℝ≥0∞) < A), t * m ^ p.toReal⁻¹ := by
+        refine iSup_congr fun t ↦ ?_
+        by_cases ht : (t : ℝ≥0∞) < A <;> simp [hd, ht, hp']
+      _ = A * m ^ p.toReal⁻¹ := by
+        simp_rw [← ENNReal.iSup_mul]
+        congr
+        exact le_antisymm (iSup₂_le fun t ht ↦ ht.le)
+          (ENNReal.le_of_forall_nnreal_lt fun r hr ↦ le_iSup₂_of_le r hr le_rfl)
   have hq : 0 < q.toReal := ENNReal.toReal_pos q_ne_zero q_ne_top
-  set S : Set ℝ≥0 := ENNReal.ofNNReal ⁻¹' Set.Iio ‖a‖ₑ
+  set S : Set ℝ≥0 := ENNReal.ofNNReal ⁻¹' Set.Iio A
   have hS : MeasurableSet S := measurable_coe_nnreal_ennreal measurableSet_Iio
-  have hd (t : ℝ≥0∞) : distribution (s.indicator fun _ ↦ a) t μ
-      = (Set.Iio ‖a‖ₑ).indicator (fun _ ↦ μ s) t :=
-    distribution_indicator_const
-  have h_eq : (fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * distribution (s.indicator fun _ ↦ a) t μ ^ p⁻¹.toReal)
-      = μ s ^ p.toReal⁻¹ • S.indicator (fun t ↦ (t : ℝ≥0∞)) := by
+  have h_eq : (fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * distribution f t μ ^ p⁻¹.toReal)
+      = m ^ p.toReal⁻¹ • S.indicator (fun t ↦ (t : ℝ≥0∞)) := by
     ext t
-    by_cases ht : (t : ℝ≥0∞) < ‖a‖ₑ
+    by_cases ht : (t : ℝ≥0∞) < A
     · simp [hd, ht, S, mul_comm]
     · simp [hd, ht, S, ENNReal.zero_rpow_of_pos (inv_pos.mpr hp)]
   have h_int : ∫⁻ t : ℝ≥0, S.indicator (fun t ↦ (t : ℝ≥0∞)) t ^ q.toReal
-      ∂(volume.withDensity (fun t : ℝ≥0 ↦ (t : ℝ≥0∞)⁻¹)) = ‖a‖ₑ ^ q.toReal / q := by
+      ∂(volume.withDensity (fun t : ℝ≥0 ↦ (t : ℝ≥0∞)⁻¹)) = A ^ q.toReal / q := by
     rw [lintegral_withDensity_eq_lintegral_mul₀ (by fun_prop) (by fun_prop)]
     calc _
       _ = ∫⁻ t in S, (t : ℝ≥0∞) ^ (q.toReal - 1) := by
@@ -445,7 +466,7 @@ lemma eLorentzNorm'_indicator_const (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞)
         · simp only [Pi.mul_apply, Set.indicator_of_mem htS]
           rw [ENNReal.rpow_sub _ _ (by simpa) (by simp), ENNReal.rpow_one, ENNReal.div_eq_inv_mul]
         · simp [Set.indicator_of_notMem htS, ENNReal.zero_rpow_of_pos hq]
-      _ = ∫⁻ t in Set.Iio ‖a‖ₑ, t ^ (q.toReal - 1) :=
+      _ = ∫⁻ t in Set.Iio A, t ^ (q.toReal - 1) :=
         (setLIntegral_ennreal_eq_setLintegral_of_nnreal
           (f := fun t ↦ t ^ (q.toReal - 1)) measurableSet_Iio).symm
       _ = _ := by
@@ -456,177 +477,79 @@ lemma eLorentzNorm'_indicator_const (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞)
   rw [h_int, ENNReal.div_rpow_of_nonneg _ _ (by positivity), one_div,
     ENNReal.rpow_rpow_inv hq.ne', ENNReal.div_rpow_of_nonneg _ _ (by positivity),
     ENNReal.toReal_inv]
-  simp only [div_eq_mul_inv]
+  simp only [div_eq_mul_inv, one_mul]
   ring
 
-lemma eLorentzNorm'_indicator_const_exponent_one_right (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
-    eLorentzNorm' (s.indicator fun _ ↦ a) p 1 μ = p * (‖a‖ₑ * μ s ^ p⁻¹.toReal) := by
-  rw [eLorentzNorm'_indicator_const p_ne_zero p_ne_top one_ne_zero ENNReal.one_ne_top]
-  simp only [div_one, ENNReal.toReal_one, inv_one, ENNReal.rpow_one, ENNReal.toReal_inv]
-  ring
-
-/-- The Lorentz seminorm of `s.indicator fun _ ↦ a`, for all exponents `p` and `q`. -/
-lemma eLorentzNorm_indicator_const_eq_ite₀ (hs : NullMeasurableSet s μ) :
-    eLorentzNorm (s.indicator fun _ ↦ a) p q μ
-      = if p = 0 then 0
-        else if q = 0 then 0
-        else if p = ∞ then
-          (if μ s = 0 then 0 else if q = ∞ then ‖a‖ₑ else ∞ * ‖a‖ₑ)
-        else if q = ∞ then
-          ‖a‖ₑ * μ s ^ p.toReal⁻¹
-        else
-          ‖a‖ₑ * (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ := by
-  have hf : AEStronglyMeasurable (s.indicator fun _ ↦ a) μ :=
-    aestronglyMeasurable_const.indicator₀ hs
-  rw [eLorentzNorm, ite_eq_left hf]
-  split_ifs with h₀ h₁ h₂ h₃ h₄ h₅ h₆ h₇
-  all_goals try rfl
-  · exact eLpNormEssSup_indicator_const_eq' h₄
-  · exact eLpNormEssSup_indicator_const_eq s a h₄
-  · simp [eLpNormEssSup_indicator_const_eq' h₅]
-  · rw [eLpNormEssSup_indicator_const_eq s a h₅]
-  · simp [h₆]
-  · have hp : 0 < p.toReal⁻¹ := by positivity [ENNReal.toReal_pos h₀ h₁]
-    rw [h₇, eLorentzNorm'_exponent_top_right]
-    calc _
-      _ = ⨆ (t : ℝ≥0) (_ : (t : ℝ≥0∞) < ‖a‖ₑ), t * μ s ^ p.toReal⁻¹ := by
-        refine iSup_congr fun t ↦ ?_
-        have hd : distribution (s.indicator fun _ ↦ a) t μ
-            = (Set.Iio ‖a‖ₑ).indicator (fun _ ↦ μ s) t :=
-          distribution_indicator_const
-        by_cases ht : (t : ℝ≥0∞) < ‖a‖ₑ <;> simp [hd, ht, hp]
-      _ = ‖a‖ₑ * μ s ^ p.toReal⁻¹ := by
-        simp_rw [← ENNReal.iSup_mul]
-        congr
-        exact le_antisymm (iSup₂_le fun t ht ↦ ht.le)
-          (ENNReal.le_of_forall_nnreal_lt fun r hr ↦ le_iSup₂_of_le r hr le_rfl)
-  · exact eLorentzNorm'_indicator_const h₀ h₁ h₆ h₇
-
-/-- The Lorentz seminorm of `s.indicator fun _ ↦ a`, for all exponents `p` and `q`. -/
-lemma eLorentzNorm_indicator_const_eq_ite (hs : MeasurableSet s) :
-    eLorentzNorm (s.indicator fun _ ↦ a) p q μ
-      = if p = 0 then 0
-        else if q = 0 then 0
-        else if p = ∞ then
-          (if μ s = 0 then 0 else if q = ∞ then ‖a‖ₑ else ∞ * ‖a‖ₑ)
-        else if q = ∞ then
-          ‖a‖ₑ * μ s ^ p.toReal⁻¹
-        else
-          ‖a‖ₑ * (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ :=
-  eLorentzNorm_indicator_const_eq_ite₀ hs.nullMeasurableSet
-
-lemma eLorentzNorm_indicator_const₀ (hs : NullMeasurableSet s μ)
-    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ∞) :
-    eLorentzNorm (s.indicator fun _ ↦ a) p q μ
-      = ‖a‖ₑ * (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ := by
-  simp [eLorentzNorm_indicator_const_eq_ite₀ hs, p_ne_zero, p_ne_top, q_ne_zero, q_ne_top]
-
-lemma eLorentzNorm_indicator_const (hs : MeasurableSet s)
-    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ∞) :
-    eLorentzNorm (s.indicator fun _ ↦ a) p q μ
-      = ‖a‖ₑ * (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ :=
-  eLorentzNorm_indicator_const₀ hs.nullMeasurableSet p_ne_zero p_ne_top q_ne_zero q_ne_top
-
-lemma eLorentzNorm_indicator_const_exponent_top_right₀ (hs : NullMeasurableSet s μ)
-    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
-    eLorentzNorm (s.indicator fun _ ↦ a) p ∞ μ = ‖a‖ₑ * μ s ^ p.toReal⁻¹ := by
-  simp [eLorentzNorm_indicator_const_eq_ite₀ hs, p_ne_zero, p_ne_top]
-
-lemma eLorentzNorm_indicator_const_exponent_top_right (hs : MeasurableSet s)
-    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
-    eLorentzNorm (s.indicator fun _ ↦ a) p ∞ μ = ‖a‖ₑ * μ s ^ p.toReal⁻¹ :=
-  eLorentzNorm_indicator_const_exponent_top_right₀ hs.nullMeasurableSet p_ne_zero p_ne_top
-
-lemma eLorentzNorm_indicator_eq_eLorentzNorm_restrict {f : α → ε} (hs : NullMeasurableSet s μ) :
-    eLorentzNorm (s.indicator f) p q μ = eLorentzNorm f p q (μ.restrict s) := by
-  refine eLorentzNorm_congr_distribution (aestronglyMeasurable_indicator_iff₀ hs) fun t ↦ ?_
-  rw [distribution_indicator_eq, distribution, Measure.restrict_apply₀' hs, Set.inter_comm]
-  rfl
-
-lemma eLorentzNorm_indicator_le (f : α → ε) (hs : NullMeasurableSet s μ) :
-    eLorentzNorm (s.indicator f) p q μ ≤ eLorentzNorm f p q μ := by
-  by_cases hf : AEStronglyMeasurable f μ
-  · apply eLorentzNorm_mono_enorm (hf.indicator₀ hs)
-    simp_rw [enorm_indicator_eq_indicator_enorm]
-    exact s.indicator_le_self _
-  · rw [eLorentzNorm_of_not_aestronglyMeasurable hf]
-    exact le_top
-
-lemma MemLorentz.indicator {f : α → ε} (hs : NullMeasurableSet s μ) (hf : MemLorentz f p q μ) :
-    MemLorentz (s.indicator f) p q μ :=
-  (eLorentzNorm_indicator_le f hs).trans_lt hf
-
-lemma memLorentz_indicator_iff_restrict {f : α → ε} (hs : NullMeasurableSet s μ) :
-    MemLorentz (s.indicator f) p q μ ↔ MemLorentz f p q (μ.restrict s) := by
-  rw [memLorentz_iff, memLorentz_iff, eLorentzNorm_indicator_eq_eLorentzNorm_restrict hs]
-
-end Indicator
+end StepDistribution
 
 section Const
 
 variable {ε : Type*} [TopologicalSpace ε] [ESeminormedAddMonoid ε]
 
-lemma eLorentzNorm_const (a : ε) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0)
-    (q_ne_top : q ≠ ∞) :
-    eLorentzNorm (fun _ : α ↦ a) p q μ
-      = ‖a‖ₑ * (p / q) ^ q.toReal⁻¹ * μ Set.univ ^ p.toReal⁻¹ := by
-  rw [← Set.indicator_univ (fun _ : α ↦ a),
-    eLorentzNorm_indicator_const MeasurableSet.univ p_ne_zero p_ne_top q_ne_zero q_ne_top]
+theorem eLorentzNorm_const' (c : ε) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0) :
+    eLorentzNorm (fun _ : α ↦ c) p q μ
+      = ‖c‖ₑ * (p / q) ^ (1 / q.toReal) * μ Set.univ ^ (1 / p.toReal) := by
+  rw [eLorentzNorm_eq_eLorentzNorm' p_ne_zero p_ne_top aestronglyMeasurable_const]
+  exact eLorentzNorm'_of_distribution_eq_indicator (fun _ ↦ distribution_const) p_ne_zero p_ne_top
+    q_ne_zero
 
-lemma eLorentzNorm_const_exponent_top_right (a : ε) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
-    eLorentzNorm (fun _ : α ↦ a) p ∞ μ = ‖a‖ₑ * μ Set.univ ^ p.toReal⁻¹ := by
-  rw [← Set.indicator_univ (fun _ : α ↦ a),
-    eLorentzNorm_indicator_const_exponent_top_right MeasurableSet.univ p_ne_zero p_ne_top]
+theorem eLorentzNorm_const (c : ε) (p_ne_zero : p ≠ 0) (q_ne_zero : q ≠ 0) (hμ : μ ≠ 0) :
+    eLorentzNorm (fun _ : α ↦ c) p q μ
+      = ‖c‖ₑ * (p / q) ^ (1 / q.toReal) * μ Set.univ ^ (1 / p.toReal) := by
+  rcases eq_or_ne p ∞ with rfl | p_ne_top
+  swap
+  · exact eLorentzNorm_const' c p_ne_zero p_ne_top q_ne_zero
+  rcases eq_or_ne q ∞ with rfl | q_ne_top
+  · simp [aestronglyMeasurable_const, eLpNormEssSup_const c hμ]
+  have hq : 0 < 1 / q.toReal := by simp [ENNReal.toReal_pos q_ne_zero q_ne_top]
+  simp only [eLorentzNorm, aestronglyMeasurable_const, ↓reduceIte, ENNReal.top_ne_zero, q_ne_zero,
+    q_ne_top, eLpNormEssSup_const c hμ, ENNReal.top_div_of_ne_top q_ne_top,
+    ENNReal.top_rpow_of_pos hq, ENNReal.toReal_top, div_zero, ENNReal.rpow_zero, mul_one]
+  rw [mul_comm]
 
-lemma memLorentz_const_enorm {a : ε} (ha : ‖a‖ₑ ≠ ∞) [IsFiniteMeasure μ] (p_ne_top : p ≠ ∞) :
-    MemLorentz (fun _ : α ↦ a) p q μ := by
-  rw [memLorentz_iff, ← Set.indicator_univ (fun _ : α ↦ a),
-    eLorentzNorm_indicator_const_eq_ite MeasurableSet.univ]
-  split_ifs with h₀ h₁ h₂
-  · exact ENNReal.zero_lt_top
-  · exact ENNReal.zero_lt_top
-  · have : 0 ≤ p.toReal⁻¹ := by positivity
-    finiteness
-  · have : 0 ≤ p.toReal⁻¹ := by positivity
-    have : 0 ≤ q.toReal⁻¹ := by positivity
-    have : p / q ≠ ∞ := ENNReal.div_ne_top p_ne_top h₁
-    finiteness
+theorem memLorentz_const_enorm {c : ε} (hc : ‖c‖ₑ ≠ ∞) [IsFiniteMeasure μ] (p_ne_top : p ≠ ∞) :
+    MemLorentz (fun _ : α ↦ c) p q μ := by
+  rcases eq_or_ne p 0 with rfl | p_ne_zero
+  · simp [aestronglyMeasurable_const]
+  rcases eq_or_ne q 0 with rfl | q_ne_zero
+  · simp [aestronglyMeasurable_const]
+  rw [memLorentz_iff, eLorentzNorm_const' c p_ne_zero p_ne_top q_ne_zero]
+  have : p / q ≠ ∞ := ENNReal.div_ne_top p_ne_top q_ne_zero
+  have : 0 ≤ 1 / q.toReal := by positivity
+  have : 0 ≤ 1 / p.toReal := by positivity
+  finiteness
 
-lemma memLorentz_top_const_enorm {a : ε} (ha : ‖a‖ₑ ≠ ∞) :
-    MemLorentz (fun _ : α ↦ a) ∞ ∞ μ :=
-  memLorentz_top_of_bound_enorm aestronglyMeasurable_const ‖a‖ₑ.toNNReal
-    (Eventually.of_forall fun _ ↦ by simp [ENNReal.coe_toNNReal ha])
-
-lemma memLorentz_const (c : E) [IsFiniteMeasure μ] (p_ne_top : p ≠ ∞) :
+theorem memLorentz_const (c : E) [IsFiniteMeasure μ] (p_ne_top : p ≠ ∞) :
     MemLorentz (fun _ : α ↦ c) p q μ :=
   memLorentz_const_enorm enorm_ne_top p_ne_top
 
-lemma memLorentz_top_const (c : E) : MemLorentz (fun _ : α ↦ c) ∞ ∞ μ :=
-  memLorentz_top_const_enorm enorm_ne_top
+theorem memLorentz_top_top_const_enorm {c : ε} (hc : ‖c‖ₑ ≠ ∞) :
+    MemLorentz (fun _ : α ↦ c) ∞ ∞ μ :=
+  memLorentz_top_top_of_bound_enorm aestronglyMeasurable_const ‖c‖ₑ.toNNReal
+    (Eventually.of_forall fun _ ↦ by simp [ENNReal.coe_toNNReal hc])
 
-lemma memLorentz_indicator_const {s : Set α} (hs : NullMeasurableSet s μ) (c : E)
-    (hμsc : c = 0 ∨ μ s ≠ ∞) (p_ne_top : p ≠ ∞) :
-    MemLorentz (s.indicator fun _ ↦ c) p q μ := by
-  rw [memLorentz_indicator_iff_restrict hs]
-  obtain rfl | hμ := hμsc
-  · exact MemLorentz.fun_zero
-  · have := Fact.mk hμ.lt_top
-    exact memLorentz_const c p_ne_top
+theorem memLorentz_top_top_const (c : E) : MemLorentz (fun _ : α ↦ c) ∞ ∞ μ :=
+  memLorentz_top_top_const_enorm enorm_ne_top
 
-lemma eLorentzNorm_le_of_ae_enorm_bound {f : α → ε} {C : ℝ≥0∞} (hf : AEStronglyMeasurable f μ)
-    (hfC : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ C) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0)
-    (q_ne_top : q ≠ ∞) :
-    eLorentzNorm f p q μ ≤ C * (p / q) ^ q.toReal⁻¹ * μ Set.univ ^ p.toReal⁻¹ := by
+theorem eLorentzNorm_le_of_ae_enorm_bound {f : α → ε} {C : ℝ≥0∞} (hf : AEStronglyMeasurable f μ)
+    (hfC : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ C) :
+    eLorentzNorm f p q μ ≤ C * (p / q) ^ (1 / q.toReal) * μ Set.univ ^ (1 / p.toReal) := by
+  rcases eq_zero_or_neZero μ with rfl | hμ
+  · simp
+  rcases eq_or_ne p 0 with rfl | p_ne_zero
+  · simp [hf]
+  rcases eq_or_ne q 0 with rfl | q_ne_zero
+  · simp [hf]
   refine (eLorentzNorm_mono_enorm_ae (g := fun _ : α ↦ C) hf (by simpa using hfC)).trans_eq ?_
-  rw [eLorentzNorm_const C p_ne_zero p_ne_top q_ne_zero q_ne_top, enorm_eq_self]
+  rw [eLorentzNorm_const C p_ne_zero q_ne_zero (NeZero.ne μ), enorm_eq_self]
 
-lemma MemLorentz.of_enorm_bound [IsFiniteMeasure μ] {f : α → ε} (hf : AEStronglyMeasurable f μ)
+theorem MemLorentz.of_enorm_bound [IsFiniteMeasure μ] {f : α → ε} (hf : AEStronglyMeasurable f μ)
     {C : ℝ≥0∞} (hC : C ≠ ∞) (hfC : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ C) (p_ne_top : p ≠ ∞) :
     MemLorentz f p q μ :=
-  (memLorentz_const_enorm (a := C) (by simpa) p_ne_top).of_le_enorm hf (by simpa using hfC)
+  (memLorentz_const_enorm (c := C) (by simpa) p_ne_top).of_le_enorm hf (by simpa using hfC)
 
-lemma MemLorentz.of_bound [IsFiniteMeasure μ] {f : α → E} (hf : AEStronglyMeasurable f μ) (C : ℝ)
-    (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (p_ne_top : p ≠ ∞) : MemLorentz f p q μ :=
+theorem MemLorentz.of_bound [IsFiniteMeasure μ] {f : α → E} (hf : AEStronglyMeasurable f μ)
+    (C : ℝ) (hfC : ∀ᵐ x ∂μ, ‖f x‖ ≤ C) (p_ne_top : p ≠ ∞) : MemLorentz f p q μ :=
   (memLorentz_const C p_ne_top).of_le hf (hfC.mono fun _x hx ↦ le_trans hx (le_abs_self _))
 
 end Const
@@ -723,5 +646,232 @@ theorem eLorentzNorm_enorm_rpow (f : α → ε) (hf : AEStronglyMeasurable f μ)
     show r - 1 + r * (q.toReal - 1) = q.toReal * r - 1 by ring]
 
 end EnormRpow
+
+section MonoMeasure
+
+variable {ε : Type*} [TopologicalSpace ε] [ENorm ε]
+
+omit [TopologicalSpace ε] in
+lemma eLorentzNorm'_mono_measure (f : α → ε) (hμν : ν ≤ μ) :
+    eLorentzNorm' f p q ν ≤ eLorentzNorm' f p q μ := by
+  rw [eLorentzNorm', eLorentzNorm']
+  gcongr
+  refine eLpNorm_mono_enorm (by fun_prop) fun t ↦ ?_
+  simp only [enorm_eq_self]
+  gcongr
+  exact distribution_mono_measure hμν
+
+@[gcongr, mono]
+theorem eLorentzNorm_mono_measure (f : α → ε) (hμν : ν ≤ μ) :
+    eLorentzNorm f p q ν ≤ eLorentzNorm f p q μ := by
+  by_cases hf : AEStronglyMeasurable f μ; swap
+  · rw [eLorentzNorm_of_not_aestronglyMeasurable hf]
+    exact le_top
+  have hfν : AEStronglyMeasurable f ν := hf.mono_measure hμν
+  have hess := eLpNormEssSup_mono_measure f (Measure.absolutelyContinuous_of_le hμν)
+  simp only [eLorentzNorm, hf, hfν, ↓reduceIte]
+  split_ifs
+  · exact le_rfl
+  · exact le_rfl
+  · exact hess
+  · gcongr
+  · exact eLorentzNorm'_mono_measure f hμν
+
+theorem MemLorentz.mono_measure {f : α → ε} (hμν : ν ≤ μ) (hf : MemLorentz f p q μ) :
+    MemLorentz f p q ν :=
+  (eLorentzNorm_mono_measure f hμν).trans_lt hf
+
+theorem MemLorentz.restrict (s : Set α) {f : α → ε} (hf : MemLorentz f p q μ) :
+    MemLorentz f p q (μ.restrict s) :=
+  hf.mono_measure Measure.restrict_le_self
+
+theorem eLorentzNorm_le_add_measure_right (f : α → ε) (μ ν : Measure α) :
+    eLorentzNorm f p q μ ≤ eLorentzNorm f p q (μ + ν) :=
+  eLorentzNorm_mono_measure f <| Measure.le_add_right <| le_refl _
+
+theorem eLorentzNorm_le_add_measure_left (f : α → ε) (μ ν : Measure α) :
+    eLorentzNorm f p q ν ≤ eLorentzNorm f p q (μ + ν) :=
+  eLorentzNorm_mono_measure f <| Measure.le_add_left <| le_refl _
+
+theorem MemLorentz.left_of_add_measure {f : α → ε} (h : MemLorentz f p q (μ + ν)) :
+    MemLorentz f p q μ :=
+  h.mono_measure <| Measure.le_add_right <| le_refl _
+
+theorem MemLorentz.right_of_add_measure {f : α → ε} (h : MemLorentz f p q (μ + ν)) :
+    MemLorentz f p q ν :=
+  h.mono_measure <| Measure.le_add_left <| le_refl _
+
+end MonoMeasure
+
+section AddMeasure
+
+open ENNReal
+
+variable {ε : Type*} [TopologicalSpace ε] [ContinuousENorm ε]
+
+omit [TopologicalSpace ε] [ContinuousENorm ε] in
+lemma eLorentzNorm'_add_measure_le [ENorm ε] (f : α → ε) (μ ν : Measure α) :
+    eLorentzNorm' f p q (μ + ν)
+      ≤ LpAddConst p * LpAddConst q * (eLorentzNorm' f p q μ + eLorentzNorm' f p q ν) := by
+  simp only [eLorentzNorm']
+  rw [← mul_add, ← mul_assoc, mul_comm (LpAddConst _ * _), mul_assoc]
+  gcongr
+  rw [mul_comm (LpAddConst _), mul_assoc, mul_add,
+    ← eLpNorm_const_smul'' (LpAddConst_lt_top _).ne,
+    ← eLpNorm_const_smul'' (LpAddConst_lt_top _).ne]
+  refine (eLpNorm_add_le' _).trans' (eLpNorm_mono_enorm (by fun_prop) fun t ↦ ?_)
+  simp only [ENNReal.toReal_inv, enorm_eq_self, Pi.add_apply, Pi.smul_apply, smul_eq_mul,
+    distribution_add_measure]
+  rw [← mul_add, ← mul_add, ← mul_assoc, mul_comm (LpAddConst _), mul_assoc]
+  gcongr
+  exact ENNReal.rpow_add_le_mul_rpow_add_rpow'' _ _
+
+/-- A quasi-triangle inequality for the Lorentz seminorm with respect to the measure.
+
+The constant `LpAddConst p * LpAddConst q` is optimal unless `p < 1` and `q < 1`:
+* taking `ν = μ` shows that the constant has to be at least `LpAddConst p`, since
+  `eLorentzNorm f p q (2 • μ) = 2 ^ (1 / p) * eLorentzNorm f p q μ`;
+* taking `f` equal to `a` on a set of `μ`-measure `m₁` and to `b` on a disjoint set of `ν`-measure
+  `m₂` with `a * m₁ ^ (1 / p) = b * m₂ ^ (1 / p)` and `m₂ / m₁ → 0` shows that the constant has to
+  be at least `LpAddConst q`.
+
+If both `p < 1` and `q < 1`, the constant is not optimal: e.g. for `p = q < 1`, the sharp constant
+is `LpAddConst p`, since `eLorentzNorm f p p = eLpNorm f p`. -/
+-- TODO: find and prove the optimal constant in the case `p < 1` and `q < 1`. It is at least
+-- `max (LpAddConst p) (LpAddConst q)` and at most `LpAddConst p * LpAddConst q`.
+theorem eLorentzNorm_add_measure_le [PseudoMetrizableSpace ε] (f : α → ε) (μ ν : Measure α) :
+    eLorentzNorm f p q (μ + ν)
+      ≤ LpAddConst p * LpAddConst q * (eLorentzNorm f p q μ + eLorentzNorm f p q ν) := by
+  have hC : LpAddConst p * LpAddConst q ≠ 0 :=
+    mul_ne_zero (zero_lt_one.trans_le one_le_LpAddConst).ne'
+      (zero_lt_one.trans_le one_le_LpAddConst).ne'
+  by_cases hμ : AEStronglyMeasurable f μ; swap
+  · simp [eLorentzNorm_of_not_aestronglyMeasurable hμ, ENNReal.mul_top hC]
+  by_cases hν : AEStronglyMeasurable f ν; swap
+  · simp [eLorentzNorm_of_not_aestronglyMeasurable hν, ENNReal.mul_top hC]
+  have hess : eLpNormEssSup f (μ + ν)
+      ≤ LpAddConst p * LpAddConst q * (eLpNormEssSup f μ + eLpNormEssSup f ν) := by
+    rw [eLpNormEssSup_add_measure]
+    refine (max_le_add_of_nonneg (by simp) (by simp)).trans ?_
+    nth_rw 1 [← one_mul (_ + _)]
+    gcongr
+    rw [← one_mul 1]
+    gcongr <;> exact one_le_LpAddConst
+  simp only [eLorentzNorm, hμ, hν, hμ.add_measure hν, ↓reduceIte]
+  split_ifs
+  · simp
+  · simp
+  · exact hess
+  · rw [← mul_add, ← mul_assoc, mul_comm _ ∞, mul_assoc]
+    gcongr
+  · exact eLorentzNorm'_add_measure_le f μ ν
+
+theorem MemLorentz.add_measure [PseudoMetrizableSpace ε] {f : α → ε} (hμ : MemLorentz f p q μ)
+    (hν : MemLorentz f p q ν) :
+    MemLorentz f p q (μ + ν) :=
+  (eLorentzNorm_add_measure_le f μ ν).trans_lt <| ENNReal.mul_lt_top
+    (ENNReal.mul_lt_top (LpAddConst_lt_top _) (LpAddConst_lt_top _))
+    (ENNReal.add_lt_top.2 ⟨hμ, hν⟩)
+
+theorem memLorentz_add_measure [PseudoMetrizableSpace ε] {f : α → ε} :
+    MemLorentz f p q (μ + ν) ↔ MemLorentz f p q μ ∧ MemLorentz f p q ν where
+  mp h := ⟨h.left_of_add_measure, h.right_of_add_measure⟩
+  mpr h := h.1.add_measure h.2
+
+end AddMeasure
+
+section SMulMeasure
+
+variable {ε : Type*} [TopologicalSpace ε] [ENorm ε]
+
+omit [TopologicalSpace ε] in
+lemma eLorentzNorm'_smul_measure (f : α → ε) (c : ℝ≥0∞) :
+    eLorentzNorm' f p q (c • μ) = c ^ p.toReal⁻¹ * eLorentzNorm' f p q μ := by
+  have hfun : (fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * distribution f t (c • μ) ^ p.toReal⁻¹)
+      = c ^ p.toReal⁻¹ • fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * distribution f t μ ^ p.toReal⁻¹ := by
+    ext t
+    simp only [distribution_smul_measure, Pi.smul_apply, smul_eq_mul,
+      ENNReal.mul_rpow_of_nonneg _ _ (inv_nonneg.mpr ENNReal.toReal_nonneg)]
+    ring
+  simp only [eLorentzNorm', ENNReal.toReal_inv]
+  rw [hfun, eLpNorm_const_smul''' (by fun_prop)]
+  ring
+
+theorem eLorentzNorm_smul_measure_of_ne_zero {c : ℝ≥0∞} (hc : c ≠ 0) (f : α → ε) (p q : ℝ≥0∞)
+    (μ : Measure α) :
+    eLorentzNorm f p q (c • μ) = c ^ (1 / p).toReal • eLorentzNorm f p q μ := by
+  rw [smul_eq_mul, one_div, ENNReal.toReal_inv]
+  have hc' : c ^ p.toReal⁻¹ ≠ 0 := by
+    simp [ENNReal.rpow_eq_zero_iff, hc, (inv_nonneg.mpr ENNReal.toReal_nonneg).not_gt]
+  by_cases hf : AEStronglyMeasurable f μ; swap
+  · have : ¬ AEStronglyMeasurable f (c • μ) := fun h ↦
+      hf (h.mono_ac (Measure.absolutelyContinuous_smul hc))
+    rw [eLorentzNorm_of_not_aestronglyMeasurable hf, eLorentzNorm_of_not_aestronglyMeasurable this,
+      ENNReal.mul_top hc']
+  have hfc : AEStronglyMeasurable f (c • μ) := hf.smul_measure c
+  by_cases p_zero : p = 0
+  · simp [p_zero, hf, hfc]
+  by_cases p_top : p = ∞
+  · simp [eLorentzNorm, hf, hfc, p_top, eLpNormEssSup_ennreal_smul_measure hc]
+  rw [eLorentzNorm_eq_eLorentzNorm' p_zero p_top hf, eLorentzNorm_eq_eLorentzNorm' p_zero p_top hfc,
+    eLorentzNorm'_smul_measure]
+
+theorem MemLorentz.smul_measure {f : α → ε} {c : ℝ≥0∞} (hf : MemLorentz f p q μ) (hc : c ≠ ∞) :
+    MemLorentz f p q (c • μ) := by
+  obtain rfl | hc0 := eq_or_ne c 0
+  · simp
+  rw [memLorentz_iff, eLorentzNorm_smul_measure_of_ne_zero hc0, smul_eq_mul]
+  exact ENNReal.mul_lt_top (ENNReal.rpow_lt_top_of_nonneg ENNReal.toReal_nonneg hc) hf
+
+end SMulMeasure
+
+section MapMeasure
+
+variable {ε : Type*} [TopologicalSpace ε] [ContinuousENorm ε] {f : α → β} {g : β → ε}
+
+theorem eLorentzNorm_map_measure (hg : AEStronglyMeasurable g (Measure.map f μ))
+    (hf : AEMeasurable f μ) :
+    eLorentzNorm g p q (Measure.map f μ) = eLorentzNorm (g ∘ f) p q μ :=
+  eLorentzNorm_congr_distribution ⟨fun _ ↦ hg.comp_aemeasurable hf, fun _ ↦ hg⟩
+    fun _ ↦ distribution_map hg hf
+
+theorem memLorentz_map_measure_iff (hg : AEStronglyMeasurable g (Measure.map f μ))
+    (hf : AEMeasurable f μ) :
+    MemLorentz g p q (Measure.map f μ) ↔ MemLorentz (g ∘ f) p q μ := by
+  rw [memLorentz_iff, memLorentz_iff, eLorentzNorm_map_measure hg hf]
+
+theorem MemLorentz.comp_of_map (hg : MemLorentz g p q (Measure.map f μ)) (hf : AEMeasurable f μ) :
+    MemLorentz (g ∘ f) p q μ :=
+  (memLorentz_map_measure_iff hg.aestronglyMeasurable hf).1 hg
+
+theorem eLorentzNorm_comp_measurePreserving {ν : Measure β} (hg : AEStronglyMeasurable g ν)
+    (hf : MeasurePreserving f μ ν) :
+    eLorentzNorm (g ∘ f) p q μ = eLorentzNorm g p q ν :=
+  Eq.symm <| hf.map_eq ▸ eLorentzNorm_map_measure (hf.map_eq ▸ hg) hf.aemeasurable
+
+theorem MemLorentz.comp_measurePreserving {ν : Measure β} (hg : MemLorentz g p q ν)
+    (hf : MeasurePreserving f μ ν) :
+    MemLorentz (g ∘ f) p q μ :=
+  .comp_of_map (hf.map_eq.symm ▸ hg) hf.aemeasurable
+
+end MapMeasure
+
+section MeasurableEmbedding
+
+variable {ε : Type*} [TopologicalSpace ε] [ENorm ε] {f : α → β} {g : β → ε}
+
+theorem _root_.MeasurableEmbedding.eLorentzNorm_map_measure (hf : MeasurableEmbedding f) :
+    eLorentzNorm g p q (Measure.map f μ) = eLorentzNorm (g ∘ f) p q μ :=
+  eLorentzNorm_congr_distribution hf.aestronglyMeasurable_map_iff fun _ ↦ hf.distribution_map
+
+theorem _root_.MeasurableEmbedding.memLorentz_map_measure_iff (hf : MeasurableEmbedding f) :
+    MemLorentz g p q (Measure.map f μ) ↔ MemLorentz (g ∘ f) p q μ := by
+  rw [memLorentz_iff, memLorentz_iff, hf.eLorentzNorm_map_measure]
+
+theorem _root_.MeasurableEquiv.memLorentz_map_measure_iff (f : α ≃ᵐ β) :
+    MemLorentz g p q (Measure.map f μ) ↔ MemLorentz (g ∘ f) p q μ :=
+  f.measurableEmbedding.memLorentz_map_measure_iff
+
+end MeasurableEmbedding
 
 end MeasureTheory
