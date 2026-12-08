@@ -4,6 +4,7 @@ public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.Basic
 public import Carleson.ToMathlib.Order.ConditionallyCompleteLattice.Basic
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Monotonicity
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Rearrangement
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.SMul
 
 @[expose] public section
 
@@ -59,8 +60,8 @@ lemma wnorm_top (hf : AEStronglyMeasurable f μ) : wnorm f ⊤ μ = eLpNormEssSu
 
 lemma wnorm_eq_iSup_mul_distribution_rpow (hf : AEStronglyMeasurable f μ) (h₀ : p ≠ 0)
     (h : p ≠ ⊤) :
-    wnorm f p μ = ⨆ t : ℝ≥0, t * distribution f t μ ^ p.toReal⁻¹ := by
-  rw [wnorm, eLorentzNorm_eq_eLorentzNorm' h₀ h hf, eLorentzNorm'_exponent_top_right]
+    wnorm f p μ = ⨆ t : ℝ≥0, t * distribution f t μ ^ p.toReal⁻¹ :=
+  eLorentzNorm_exponent_top_right hf h₀ h
 
 lemma wnorm_one (hf : AEStronglyMeasurable f μ) :
     wnorm f 1 μ = ⨆ t : ℝ≥0, t * distribution f t μ := by
@@ -226,7 +227,7 @@ lemma MemLp.memWLp (hp : 0 < p) (hf : MemLp f p μ) : MemWLp f p μ :=
 
 lemma wnorm_eq_zero_iff {f : α → ε} (hf : AEStronglyMeasurable f μ) (hp : p ≠ 0) :
     wnorm f p μ = 0 ↔ (fun x ↦ ‖f x‖ₑ) =ᵐ[μ] 0 := by
-  rw [← eLorentzNorm_eq_wnorm, ← eLorentzNorm_enorm hf, eLorentzNorm_eq_zero_iff hp (by simp)]
+  rw [← eLorentzNorm_eq_wnorm, ← eLorentzNorm_enorm _ hf, eLorentzNorm_eq_zero_iff hp (by simp)]
 
 end ContinuousENorm
 
@@ -236,52 +237,14 @@ variable [NormedAddCommGroup E] [MulActionWithZero 𝕜 E] [NormSMulClass 𝕜 E
 
 variable {ε' : Type*} [TopologicalSpace ε'] [ESeminormedAddCommMonoid ε']
   [Module ℝ≥0 ε'] [ENormSMulClass ℝ≥0 ε'] [ContinuousConstSMul ℝ≥0 ε'] in
-lemma wnorm_const_smul_le (hp : p ≠ 0) {f : α → ε'} (hf : AEStronglyMeasurable f μ) (k : ℝ≥0) :
-    wnorm (k • f) p μ ≤ ‖k‖ₑ * wnorm f p μ := by
-  by_cases ptop : p = ⊤
-  · simpa [ptop, wnorm_top hf, wnorm_top (hf.const_smul k)] using eLpNormEssSup_const_nnreal_smul_le
-  simp only [wnorm_eq_iSup_mul_distribution_rpow (hf.const_smul k) hp ptop,
-    wnorm_eq_iSup_mul_distribution_rpow hf hp ptop, iSup_le_iff]
-  by_cases k_zero : k = 0
-  · simp [distribution, k_zero, toReal_pos hp ptop]
-  simp only [distribution_smul_left k_zero]
-  intro t
-  rw [ENNReal.mul_iSup]
-  have : t * distribution f (t / ‖k‖ₑ) μ ^ p.toReal⁻¹ =
-      ‖k‖ₑ * ((t / ‖k‖ₑ) * distribution f (t / ‖k‖ₑ) μ ^ p.toReal⁻¹) := by
-    nth_rewrite 1 [← mul_div_cancel₀ t k_zero]
-    simp only [coe_mul, mul_assoc]
-    congr
-    exact coe_div k_zero
-  rw [this]
-  apply le_iSup_of_le (↑t / ↑‖k‖₊)
-  apply le_of_eq
-  congr <;> exact (coe_div k_zero).symm
+lemma wnorm_const_smul_le {f : α → ε'} (hf : AEStronglyMeasurable f μ) (k : ℝ≥0) :
+    wnorm (k • f) p μ ≤ ‖k‖ₑ * wnorm f p μ :=
+  (eLorentzNorm_nnreal_smul hf k).le
 
-lemma wnorm_const_smul_le' [IsBoundedSMul 𝕜 E] (hp : p ≠ 0) {f : α → E}
-    (hf : AEStronglyMeasurable f μ) (k : 𝕜) :
-    wnorm (k • f) p μ ≤ ‖k‖ₑ * wnorm f p μ := by
-  have hkf : AEStronglyMeasurable (k • f) μ := aestronglyMeasurable_const.smul hf
-  by_cases ptop : p = ⊤
-  · simpa [ptop, wnorm_top hf, wnorm_top hkf] using eLpNormEssSup_const_smul_le
-  simp only [wnorm_eq_iSup_mul_distribution_rpow hkf hp ptop,
-    wnorm_eq_iSup_mul_distribution_rpow hf hp ptop, iSup_le_iff]
-  by_cases k_zero : k = 0
-  · simp [distribution, k_zero, toReal_pos hp ptop]
-  simp only [distribution_smul_left' k_zero]
-  intro t
-  rw [ENNReal.mul_iSup]
-  have knorm_ne_zero : ‖k‖₊ ≠ 0 := nnnorm_ne_zero_iff.mpr k_zero
-  have : t * distribution f (t / ‖k‖ₑ) μ ^ p.toReal⁻¹ =
-      ‖k‖ₑ * ((t / ‖k‖ₑ) * distribution f (t / ‖k‖ₑ) μ ^ p.toReal⁻¹) := by
-    nth_rewrite 1 [← mul_div_cancel₀ t knorm_ne_zero]
-    simp only [coe_mul, mul_assoc]
-    congr
-    exact coe_div knorm_ne_zero
-  erw [this]
-  apply le_iSup_of_le (↑t / ↑‖k‖₊)
-  apply le_of_eq
-  congr <;> exact (coe_div knorm_ne_zero).symm
+omit [NormSMulClass 𝕜 E] in
+lemma wnorm_const_smul_le' [IsBoundedSMul 𝕜 E] {f : α → E} (k : 𝕜) :
+    wnorm (k • f) p μ ≤ ‖k‖ₑ * wnorm f p μ :=
+  eLorentzNorm_const_smul_le
 
 end ConstSMul
 

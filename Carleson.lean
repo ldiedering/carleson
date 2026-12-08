@@ -78,6 +78,7 @@ public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Basic
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Defs
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Monotonicity
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Rearrangement
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.SMul
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.TriangleInequality
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSpace.Basic
 public import Carleson.ToMathlib.MeasureTheory.Function.LpNorm.Misc

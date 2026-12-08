@@ -97,6 +97,23 @@ lemma eLorentzNorm'_exponent_top_right {f : α → ε} {μ : Measure α} :
   · right
     simp
 
+lemma eLorentzNorm'_eq_lintegral_distribution {f : α → ε} {μ : Measure α} (q_ne_zero : q ≠ 0)
+    (q_ne_top : q ≠ ∞) :
+    eLorentzNorm' f p q μ = (p * ∫⁻ t : ℝ≥0,
+      t ^ (q.toReal - 1) * distribution f t μ ^ (q.toReal / p.toReal)) ^ q.toReal⁻¹ := by
+  have hq : 0 < q.toReal := ENNReal.toReal_pos q_ne_zero q_ne_top
+  rw [eLorentzNorm', eLpNorm_eq_lintegral_rpow_enorm_toReal q_ne_zero q_ne_top (by fun_prop),
+    lintegral_withDensity_eq_lintegral_mul₀ (by fun_prop) (by fun_prop),
+    ENNReal.mul_rpow_of_nonneg _ _ (by positivity), ENNReal.toReal_inv, one_div]
+  congr 2
+  apply lintegral_congr_ae
+  filter_upwards [Measure.ae_ne volume 0] with t ht
+  have ht' : (t : ℝ≥0∞) ≠ 0 := by simpa using ht
+  simp only [Pi.mul_apply, enorm_eq_self, ENNReal.toReal_inv]
+  rw [ENNReal.mul_rpow_of_nonneg _ _ hq.le, ← ENNReal.rpow_mul, ← mul_assoc,
+    ENNReal.rpow_sub _ _ ht' ENNReal.coe_ne_top, ENNReal.rpow_one, ENNReal.div_eq_inv_mul,
+    inv_mul_eq_div]
+
 lemma eLorentzNorm'_mono_enorm_ae {f : α → ε'} {g : α → ε} {μ : Measure α}
     (h : ∀ᵐ (x : α) ∂μ, ‖f x‖ₑ ≤ ‖g x‖ₑ) :
     eLorentzNorm' f p q μ ≤ eLorentzNorm' g p q μ := by
@@ -136,6 +153,32 @@ theorem eLorentzNorm_eq_eLorentzNorm' [TopologicalSpace ε]
     (hp_ne_zero : p ≠ 0) (hp_ne_top : p ≠ ∞) {f : α → ε} (hf : AEStronglyMeasurable f μ) :
     eLorentzNorm f p q μ = eLorentzNorm' f p q μ := by
   simp [eLorentzNorm, hp_ne_zero, hp_ne_top, hf]
+
+lemma eLorentzNorm_eq_lintegral_distribution [TopologicalSpace ε] {f : α → ε}
+    (hf : AEStronglyMeasurable f μ) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0)
+    (q_ne_top : q ≠ ∞) :
+    eLorentzNorm f p q μ = (p * ∫⁻ t : ℝ≥0,
+      t ^ (q.toReal - 1) * distribution f t μ ^ (q.toReal / p.toReal)) ^ q.toReal⁻¹ := by
+  rw [eLorentzNorm_eq_eLorentzNorm' p_ne_zero p_ne_top hf,
+    eLorentzNorm'_eq_lintegral_distribution q_ne_zero q_ne_top]
+
+lemma eLorentzNorm_exponent_one_right [TopologicalSpace ε] {f : α → ε}
+    (hf : AEStronglyMeasurable f μ) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
+    eLorentzNorm f p 1 μ = p * ∫⁻ t : ℝ≥0, distribution f t μ ^ p.toReal⁻¹ := by
+  rw [eLorentzNorm_eq_eLorentzNorm' p_ne_zero p_ne_top hf, eLorentzNorm'_exponent_one_right]
+
+lemma eLorentzNorm_exponent_top_right [TopologicalSpace ε] {f : α → ε}
+    (hf : AEStronglyMeasurable f μ) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
+    eLorentzNorm f p ∞ μ = ⨆ t : ℝ≥0, t * distribution f t μ ^ p.toReal⁻¹ := by
+  rw [eLorentzNorm_eq_eLorentzNorm' p_ne_zero p_ne_top hf, eLorentzNorm'_exponent_top_right]
+
+/-- A Chebyshev-type inequality for the Lorentz seminorm with second exponent `∞`. -/
+lemma mul_distribution_rpow_le_eLorentzNorm_exponent_top_right [TopologicalSpace ε]
+    {f : α → ε} (hf : AEStronglyMeasurable f μ) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞)
+    (t : ℝ≥0) :
+    t * distribution f t μ ^ p.toReal⁻¹ ≤ eLorentzNorm f p ∞ μ := by
+  rw [eLorentzNorm_exponent_top_right hf p_ne_zero p_ne_top]
+  exact le_iSup (fun t : ℝ≥0 ↦ (t : ℝ≥0∞) * distribution f t μ ^ p.toReal⁻¹) t
 
 @[simp]
 lemma eLorentzNorm_exponent_zero [TopologicalSpace ε] {f : α → ε}
