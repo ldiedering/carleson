@@ -85,6 +85,20 @@ theorem eLorentzNorm_congr_ae [TopologicalSpace ε'] {f g : α → ε'} (hfg : f
   · rw [eLorentzNorm_of_not_aestronglyMeasurable hf,
       eLorentzNorm_of_not_aestronglyMeasurable ((aestronglyMeasurable_congr hfg).not.mp hf)]
 
+/-- The Lorentz seminorm only depends on the measurability of a function and on its distribution
+function. -/
+theorem eLorentzNorm_congr_distribution [TopologicalSpace ε] [TopologicalSpace ε'] {β : Type*}
+    {mβ : MeasurableSpace β} {f : α → ε} {g : β → ε'} {ν : Measure β}
+    (hfg : AEStronglyMeasurable f μ ↔ AEStronglyMeasurable g ν)
+    (hd : ∀ t, distribution f t μ = distribution g t ν) :
+    eLorentzNorm f p q μ = eLorentzNorm g p q ν := by
+  have hess : eLpNormEssSup f μ = eLpNormEssSup g ν := by
+    simp only [eLpNormEssSup_eq_sInf_distribution, hd]
+  by_cases hf : AEStronglyMeasurable f μ
+  · simp only [eLorentzNorm, eLorentzNorm', hf, hfg.mp hf, hd, hess, ↓reduceIte]
+  · rw [eLorentzNorm_of_not_aestronglyMeasurable hf,
+      eLorentzNorm_of_not_aestronglyMeasurable (mt hfg.mpr hf)]
+
 variable {ε : Type*} [TopologicalSpace ε] [ContinuousENorm ε] in
 @[simp]
 theorem eLorentzNorm_enorm (f : α → ε) (hf : AEStronglyMeasurable f μ) :
@@ -525,18 +539,9 @@ lemma eLorentzNorm_indicator_const_exponent_top_right (hs : MeasurableSet s)
 
 lemma eLorentzNorm_indicator_eq_eLorentzNorm_restrict {f : α → ε} (hs : NullMeasurableSet s μ) :
     eLorentzNorm (s.indicator f) p q μ = eLorentzNorm f p q (μ.restrict s) := by
-  have hd (t : ℝ≥0∞) : distribution (s.indicator f) t μ = distribution f t (μ.restrict s) := by
-    rw [distribution_indicator_eq, distribution, Measure.restrict_apply₀' hs, Set.inter_comm]
-    rfl
-  by_cases hf : AEStronglyMeasurable f (μ.restrict s)
-  · have hfi : AEStronglyMeasurable (s.indicator f) μ :=
-      (aestronglyMeasurable_indicator_iff₀ hs).mpr hf
-    have hess : eLpNormEssSup (s.indicator f) μ = eLpNormEssSup f (μ.restrict s) := by
-      simpa [eLpNormEssSup_eq_essSup_enorm, enorm_indicator_eq_indicator_enorm] using
-        ENNReal.essSup_indicator_eq_essSup_restrict (f := fun x ↦ ‖f x‖ₑ) hs
-    simp only [eLorentzNorm, eLorentzNorm', hf, hfi, hd, hess, ↓reduceIte]
-  · rw [eLorentzNorm_of_not_aestronglyMeasurable hf, eLorentzNorm_of_not_aestronglyMeasurable
-      (mt (aestronglyMeasurable_indicator_iff₀ hs).mp hf)]
+  refine eLorentzNorm_congr_distribution (aestronglyMeasurable_indicator_iff₀ hs) fun t ↦ ?_
+  rw [distribution_indicator_eq, distribution, Measure.restrict_apply₀' hs, Set.inter_comm]
+  rfl
 
 lemma eLorentzNorm_indicator_le (f : α → ε) (hs : NullMeasurableSet s μ) :
     eLorentzNorm (s.indicator f) p q μ ≤ eLorentzNorm f p q μ := by

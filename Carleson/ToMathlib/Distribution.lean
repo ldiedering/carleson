@@ -602,4 +602,38 @@ lemma _root_.ContinuousLinearMap.distribution_le {f : α → E₁} {g : α → E
 
 end NormedGroup
 
+section MeasureOperations
+
+variable {β : Type*} {mβ : MeasurableSpace β}
+
+lemma eLpNormEssSup_eq_sInf_distribution [ENorm ε] (f : α → ε) (μ : Measure α) :
+    eLpNormEssSup f μ = sInf {t | distribution f t μ = 0} :=
+  essSup_eq_sInf μ _
+
+lemma distribution_mono_measure [ENorm ε] {f : α → ε} {ν : Measure α} (h : ν ≤ μ) :
+    distribution f t ν ≤ distribution f t μ :=
+  h _
+
+@[simp]
+lemma distribution_smul_measure [ENorm ε] {f : α → ε} (c : ℝ≥0∞) :
+    distribution f t (c • μ) = c * distribution f t μ := by
+  simp [distribution]
+
+lemma _root_.MeasurableEmbedding.distribution_map [ENorm ε] {g : β → ε} {f : α → β}
+    (hf : MeasurableEmbedding f) :
+    distribution g t (Measure.map f μ) = distribution (g ∘ f) t μ :=
+  hf.map_apply _ _
+
+lemma distribution_map [TopologicalSpace ε] [ContinuousENorm ε] {g : β → ε} {f : α → β}
+    (hg : AEStronglyMeasurable g (Measure.map f μ)) (hf : AEMeasurable f μ) :
+    distribution g t (Measure.map f μ) = distribution (g ∘ f) t μ :=
+  Measure.map_apply₀ hf (hg.enorm.nullMeasurable measurableSet_Ioi)
+
+lemma distribution_trim [TopologicalSpace ε] [ContinuousENorm ε] {m₁ m₂ : MeasurableSpace α}
+    (hm : m₁ ≤ m₂) {ν : Measure[m₂] α} {f : α → ε} (hf : StronglyMeasurable[m₁] f) :
+    distribution f t (ν.trim hm) = distribution f t ν :=
+  trim_measurableSet_eq hm ((@StronglyMeasurable.enorm _ m₁ _ _ _ _ hf) measurableSet_Ioi)
+
+end MeasureOperations
+
 end MeasureTheory

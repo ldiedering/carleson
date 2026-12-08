@@ -76,6 +76,7 @@ public import Carleson.ToMathlib.MeasureTheory.Function.L1Integrable
 public import Carleson.ToMathlib.MeasureTheory.Function.LocallyIntegrable
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Basic
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Defs
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.MeasureOps
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Monotonicity
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Rearrangement
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.SMul
