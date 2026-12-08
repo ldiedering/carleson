@@ -36,7 +36,7 @@ theorem iSup_mul_distribution_rpow_eq_iSup_rpow_mul_rearrangement {p : ℝ} (hp 
   calc _
     _ = ⨆ t, t * distribution f t μ ^ p⁻¹ := by
       rw [ENNReal.iSup_ennreal]
-      simp only [distibution_top, left_eq_sup]
+      simp only [distribution_top, left_eq_sup]
       rw [ENNReal.zero_rpow_of_pos hp', mul_zero]
       exact zero_le
   symm
@@ -115,14 +115,14 @@ theorem iSup_mul_distribution_rpow_eq_iSup_rpow_mul_rearrangement {p : ℝ} (hp 
     rwa [ENNReal.div_lt_iff (by right; assumption) (by right; assumption), mul_comm]
 
 --Theorem 6.6 in https://doi.org/10.1007/978-3-319-30034-4
-lemma eLorentzNorm'_eq (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → ε} {μ : Measure α} :
+lemma eLorentzNorm'_eq_eLpNorm_rearrangement (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → ε} {μ : Measure α} :
   eLorentzNorm' f p q μ
     = eLpNorm (fun (t : ℝ≥0) ↦ t ^ p⁻¹.toReal * rearrangement f t μ) q
         (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹)) := by
   by_cases q_zero : q = 0
-  · rw [q_zero, eLorentzNorm'_exponent_zero', eLpNorm_exponent_zero (by fun_prop)]
+  · rw [q_zero, eLorentzNorm'_exponent_zero_right, eLpNorm_exponent_zero (by fun_prop)]
   by_cases q_top : q = ⊤
-  · rw [q_top, eLorentzNorm'_exponent_top,
+  · rw [q_top, eLorentzNorm'_exponent_top_right,
       iSup_mul_distribution_rpow_eq_iSup_rpow_mul_rearrangement
         (ENNReal.toReal_pos p_nonzero p_ne_top)]
     simp only [ENNReal.toReal_inv]
@@ -244,12 +244,12 @@ lemma eLorentzNorm'_eq (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → 
       rw [← ENNReal.rpow_mul, inv_mul_eq_div, ← ENNReal.rpow_add _ _ (by simpa) (by simp)]
       ring_nf
 
-lemma eLorentzNorm'_eq' (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → ε} {μ : Measure α} :
+lemma eLorentzNorm'_eq_eLpNorm_rearrangement' (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → ε} {μ : Measure α} :
   eLorentzNorm' f p q μ
     = eLpNorm (fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) q := by
   by_cases q_zero : q = 0
-  · rw [q_zero, eLorentzNorm'_exponent_zero', eLpNorm_exponent_zero (by fun_prop)]
-  rw [eLorentzNorm'_eq p_nonzero p_ne_top]
+  · rw [q_zero, eLorentzNorm'_exponent_zero_right, eLpNorm_exponent_zero (by fun_prop)]
+  rw [eLorentzNorm'_eq_eLpNorm_rearrangement p_nonzero p_ne_top]
   by_cases q_top : q = ⊤
   · rw [q_top, ENNReal.toReal_inv, ENNReal.inv_top, ENNReal.toReal_zero, sub_zero,
       eLpNorm_exponent_top (by fun_prop), eLpNorm_exponent_top (by fun_prop),
@@ -268,13 +268,12 @@ lemma eLorentzNorm'_eq' (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α →
   congr
   rw [ENNReal.rpow_sub _ _ (by simpa) (by simp), ENNReal.rpow_one, ENNReal.div_eq_inv_mul]
 
---TODO: remove this?
-lemma eLorentzNorm_eq [TopologicalSpace ε] (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → ε}
+lemma eLorentzNorm_eq_eLpNorm_rearrangement [TopologicalSpace ε] (p_nonzero : p ≠ 0) (p_ne_top : p ≠ ⊤) {f : α → ε}
   (hf : AEStronglyMeasurable f μ) :
   eLorentzNorm f p q μ
     = eLpNorm (fun (t : ℝ≥0) ↦ t ^ p⁻¹.toReal * rearrangement f t μ) q
         (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹)) := by
   rw [eLorentzNorm_eq_eLorentzNorm' p_nonzero p_ne_top hf]
-  exact eLorentzNorm'_eq p_nonzero p_ne_top
+  exact eLorentzNorm'_eq_eLpNorm_rearrangement p_nonzero p_ne_top
 
 end MeasureTheory

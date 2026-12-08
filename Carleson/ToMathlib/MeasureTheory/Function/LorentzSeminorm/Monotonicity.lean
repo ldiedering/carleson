@@ -27,7 +27,7 @@ variable {α ε : Type*} {m0 : MeasurableSpace α} {p q : ℝ≥0∞} {μ : Meas
 namespace MeasureTheory
 
 -- TODO: could maybe be strengthened to ↔
-lemma MemLorentz_of_MemLorentz_ge [TopologicalSpace ε]
+lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
     {r₁ r₂ : ℝ≥0∞} (r₁_pos : 0 < r₁) (r₁_le_r₂ : r₁ ≤ r₂) {f : α → ε} (hf : MemLorentz f p r₁ μ) :
     MemLorentz f p r₂ μ := by
   have meas_f := hf.aestronglyMeasurable
@@ -87,7 +87,7 @@ lemma MemLorentz_of_MemLorentz_ge [TopologicalSpace ε]
           lintegral_withDensity_eq_lintegral_mul₀ (by measurability) (by fun_prop),
           lintegral_nnreal_eq_lintegral_toNNReal_Ioi] at norm_lt_top
       simp only [ENNReal.toReal_inv, enorm_eq_self, Pi.mul_apply, one_div] at norm_lt_top
-      rw [r₂_top, eLorentzNorm'_exponent_top]
+      rw [r₂_top, eLorentzNorm'_exponent_top_right]
       rw [iSup_lt_iff]
       have toReal_r₁_pos := ENNReal.toReal_pos r₁_pos.ne' r₁_top
       have : r₁ ^ r₁.toReal⁻¹ < ∞ := ENNReal.rpow_lt_top_of_nonneg (by simp) r₁_top
@@ -160,8 +160,8 @@ variable {ε : Type*} [TopologicalSpace ε] [ESeminormedAddMonoid ε]
 
 lemma MemLorentz.memLp {f : α → ε} (hf : MemLorentz f p q μ) (h : q ∈ Set.Ioc 0 p) :
     MemLp f p μ := by
-  rw [← MemLorentz_iff_MemLp]
-  apply MemLorentz_of_MemLorentz_ge h.1 h.2 hf
+  rw [← memLorentz_iff_memLp]
+  apply MemLorentz.mono_exponent_right h.1 h.2 hf
 
 
 end ESeminormedAddMonoid

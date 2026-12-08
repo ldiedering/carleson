@@ -7,17 +7,34 @@ public import Carleson.ToMathlib.Topology.ContinuousOn
 -- Upstreaming status: mostly ready but things should be more closely aligned with mathlib Lp spaces
 
 /-!
-# Lorentz space
+# Lorentz seminorms
 
-This file describes properties of almost everywhere strongly measurable functions with finite
-`(p,q)`-seminorm, denoted by `eLorentzNorm f p q μ`.
-
-The Prop-valued `MemLorentz f p q μ` states that a function `f : α → ε` has finite `(p,q)`-seminorm
-and is almost everywhere strongly measurable.
+This file defines the Lorentz seminorm `eLorentzNorm f p q μ`, a two-parameter generalization of
+the `ℒp` seminorm `eLpNorm f p μ`, and the property `MemLorentz f p q μ` of having finite Lorentz
+seminorm.
 
 ## Main definitions
-* TODO
 
+* `MeasureTheory.eLorentzNorm' f p q μ`: the Lorentz seminorm for `0 < p < ∞`, defined via the
+  distribution function `d_f(t) = μ {x | t < ‖f x‖ₑ}` as
+  `p ^ (1 / q) * ‖t ↦ t * d_f(t) ^ (1 / p)‖_{L^q((0, ∞), dt / t)}`.
+  This is an auxiliary definition: results should be stated for `eLorentzNorm`.
+* `MeasureTheory.eLorentzNorm f p q μ`: the Lorentz seminorm for all `p q : ℝ≥0∞`. It equals
+  `eLorentzNorm' f p q μ` for `0 < p < ∞`, `0` for `p = 0` or `q = 0`, and `eLpNormEssSup f μ` for
+  `p = q = ∞`. For `p = ∞` and `0 < q < ∞`, it is `∞ * eLpNormEssSup f μ`, i.e. `L^{∞,q} = {0}`.
+  For functions which are not almost everywhere strongly measurable, it is defined to be `∞`.
+* `MeasureTheory.MemLorentz f p q μ`: the property that `eLorentzNorm f p q μ < ∞`. This implies
+  that `f` is almost everywhere strongly measurable.
+
+## Implementation notes
+
+The factor `p ^ (1 / q)` is chosen such that `eLorentzNorm f p p μ = eLpNorm f p μ`
+(see `MeasureTheory.eLorentzNorm_eq_eLpNorm`).
+
+## References
+
+* https://doi.org/10.1007/978-3-319-30034-4, Chapter 6
+* L. Grafakos, *Classical Fourier analysis*, Section 1.4
 -/
 
 @[expose] public section
@@ -32,17 +49,19 @@ namespace MeasureTheory
 
 section Lorentz
 
-/-- The Lorentz seminorm of a function, for `0 < p < ∞` -/
+/-- The Lorentz seminorm of a function, for `0 < p < ∞`:
+`p ^ (1 / q) * ‖t ↦ t * d_f(t) ^ (1 / p)‖_{L^q((0, ∞), dt / t)}`, where `d_f` is the distribution
+function of `f`. This is an auxiliary definition; use `eLorentzNorm` instead. -/
 def eLorentzNorm' (f : α → ε) (p : ℝ≥0∞) (q : ℝ≥0∞) (μ : Measure α) : ℝ≥0∞ :=
   p ^ q⁻¹.toReal * eLpNorm (fun (t : ℝ≥0) ↦ t * distribution f t μ ^ p⁻¹.toReal) q
     (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))
 
 @[simp]
-lemma eLorentzNorm'_exponent_zero' {f : α → ε} {μ : Measure α} : eLorentzNorm' f p 0 μ = 0 := by
+lemma eLorentzNorm'_exponent_zero_right {f : α → ε} {μ : Measure α} : eLorentzNorm' f p 0 μ = 0 := by
   rw [eLorentzNorm', eLpNorm_exponent_zero, mul_zero]
   fun_prop
 
-lemma eLorentzNorm'_eq_integral_distribution_rpow {_ : MeasurableSpace α} {f : α → ε}
+lemma eLorentzNorm'_exponent_one_right {_ : MeasurableSpace α} {f : α → ε}
   {μ : Measure α} :
     eLorentzNorm' f p 1 μ = p * ∫⁻ (t : ℝ≥0), distribution f t μ ^ p.toReal⁻¹ := by
   unfold eLorentzNorm'
@@ -64,7 +83,7 @@ lemma eLorentzNorm'_eq_integral_distribution_rpow {_ : MeasurableSpace α} {f : 
     exact hx
   · exact ENNReal.coe_ne_top
 
-lemma eLorentzNorm'_exponent_top {f : α → ε} {μ : Measure α} :
+lemma eLorentzNorm'_exponent_top_right {f : α → ε} {μ : Measure α} :
     eLorentzNorm' f p ∞ μ = ⨆ t : ℝ≥0, t * distribution f t μ ^ p.toReal⁻¹ := by
   unfold eLorentzNorm'
   simp only [ENNReal.inv_top, ENNReal.toReal_zero, ENNReal.rpow_zero, ENNReal.toReal_inv, one_mul]
@@ -93,8 +112,12 @@ lemma eLorentzNorm'_mono_enorm_ae {f : α → ε'} {g : α → ε} {μ : Measure
   simp only [ENNReal.toReal_inv, enorm_eq_self]
   gcongr
 
-/-- The Lorentz seminorm of a function -/
-def eLorentzNorm [TopologicalSpace ε] (f : α → ε) (p q : ℝ≥0∞) (μ : Measure α) : ℝ≥0∞ :=
+/-- The Lorentz seminorm `‖f‖_{L^{p,q}}` of a function. It is equal to `eLorentzNorm' f p q μ` for
+`0 < p < ∞`, to `0` for `p = 0` or `q = 0`, and to `eLpNormEssSup f μ` for `p = q = ∞`.
+For `p = ∞` and `0 < q < ∞`, it is `∞ * eLpNormEssSup f μ`.
+For functions which are not almost everywhere strongly measurable, it is defined to be `∞`. -/
+def eLorentzNorm [TopologicalSpace ε] (f : α → ε) (p q : ℝ≥0∞)
+    (μ : Measure α := by volume_tac) : ℝ≥0∞ :=
   open scoped Classical in
   if AEStronglyMeasurable f μ then
   if p = 0 then 0 else if p = ∞ then
@@ -124,7 +147,7 @@ lemma eLorentzNorm_exponent_zero [TopologicalSpace ε] {f : α → ε} (hf : AES
   eLorentzNorm f 0 q μ = 0 := by simpa [eLorentzNorm]
 
 @[simp]
-lemma eLorentzNorm_exponent_zero' [TopologicalSpace ε] {f : α → ε} (hf : AEStronglyMeasurable f μ) :
+lemma eLorentzNorm_exponent_zero_right [TopologicalSpace ε] {f : α → ε} (hf : AEStronglyMeasurable f μ) :
     eLorentzNorm f p 0 μ = 0 := by
   simp [eLorentzNorm, hf]
 
@@ -134,15 +157,15 @@ lemma eLorentzNorm_exponent_top_top [TopologicalSpace ε] {f : α → ε}
     eLorentzNorm f ∞ ∞ μ = eLpNormEssSup f μ := by
   simp [eLorentzNorm, hf]
 
-lemma eLorentzNorm_exponent_top' [TopologicalSpace ε] {f : α → ε} (q_ne_zero : q ≠ 0)
+lemma eLorentzNorm_exponent_top_of_eLpNormEssSup_ne_zero [TopologicalSpace ε] {f : α → ε} (q_ne_zero : q ≠ 0)
   (q_ne_top : q ≠ ⊤) (hf : eLpNormEssSup f μ ≠ 0) :
     eLorentzNorm f ∞ q μ = ∞ := by
   simp [eLorentzNorm, q_ne_zero, q_ne_top, ENNReal.top_mul hf]
 
-lemma eLorentzNorm_exponent_top {ε} [TopologicalSpace ε] [ENormedAddMonoid ε] {f : α → ε}
+lemma eLorentzNorm_exponent_top_of_not_ae_eq_zero {ε} [TopologicalSpace ε] [ENormedAddMonoid ε] {f : α → ε}
   (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ⊤) (hf : ¬ f =ᶠ[ae μ] 0) :
     eLorentzNorm f ∞ q μ = ∞ := by
-  apply eLorentzNorm_exponent_top' q_ne_zero q_ne_top
+  apply eLorentzNorm_exponent_top_of_eLpNormEssSup_ne_zero q_ne_zero q_ne_top
   contrapose hf
   exact eLpNormEssSup_eq_zero_iff.mp hf
 
@@ -154,16 +177,24 @@ lemma eLorentzNorm_mono_enorm_ae [TopologicalSpace ε] [TopologicalSpace ε'] {f
     | exact le_rfl | exact le_top | exact essSup_mono_ae h
     | (gcongr; exact essSup_mono_ae h) | exact eLorentzNorm'_mono_enorm_ae h
 
-/-- A function is in the Lorentz space `L^{p,q}` if it is (strongly a.e.)-measurable and
-  has finite Lorentz seminorm. -/
-@[fun_prop] --TODO: check whether also `MemLp` in mathlib should be tagged
-def MemLorentz [TopologicalSpace ε] (f : α → ε) (p r : ℝ≥0∞) (μ : Measure α) : Prop :=
-  eLorentzNorm f p r μ < ∞
+/-- The property that `f : α → ε` has finite Lorentz seminorm `‖f‖_{L^{p,q}}`.
+This implies that `f` is almost everywhere strongly measurable. -/
+def MemLorentz [TopologicalSpace ε] (f : α → ε) (p q : ℝ≥0∞) (μ : Measure α := by volume_tac) :
+    Prop :=
+  eLorentzNorm f p q μ < ∞
 
 lemma memLorentz_iff [TopologicalSpace ε] {f : α → ε} :
     MemLorentz f p q μ ↔ eLorentzNorm f p q μ < ∞ := Iff.rfl
 
-@[fun_prop]
+theorem MemLorentz.eLorentzNorm_lt_top [TopologicalSpace ε] {f : α → ε}
+    (hf : MemLorentz f p q μ) : eLorentzNorm f p q μ < ∞ :=
+  hf
+
+@[aesop (rule_sets := [finiteness]) unsafe 95% apply]
+theorem MemLorentz.eLorentzNorm_ne_top [TopologicalSpace ε] {f : α → ε}
+    (hf : MemLorentz f p q μ) : eLorentzNorm f p q μ ≠ ∞ :=
+  hf.ne
+
 theorem MemLorentz.aestronglyMeasurable [TopologicalSpace ε] {f : α → ε} {p : ℝ≥0∞}
   (h : MemLorentz f p q μ) :
     AEStronglyMeasurable f μ :=

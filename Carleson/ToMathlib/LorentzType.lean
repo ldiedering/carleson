@@ -195,8 +195,8 @@ theorem HasRestrictedWeakType.hasRestrictedWeakType'_nnreal
         _ = c / p * eLorentzNorm' (f + g) p 1 μ * ν G ^ q⁻¹.toReal := by
           rw [← add_mul, ← mul_add]
           congr
-          rw [eLorentzNorm'_eq_integral_distribution_rpow,
-            eLorentzNorm'_eq_integral_distribution_rpow, eLorentzNorm'_eq_integral_distribution_rpow]
+          rw [eLorentzNorm'_exponent_one_right,
+            eLorentzNorm'_exponent_one_right, eLorentzNorm'_exponent_one_right]
           rw [← mul_add]
           congr 1
           rw [FunLike.coe_add, g_def, SimpleFunc.coe_restrict _ hs, SimpleFunc.coe_const]
@@ -224,7 +224,7 @@ theorem HasRestrictedWeakType.hasRestrictedWeakType'_nnreal
           rw [add_comm]
           congr
           apply (ENNReal.mul_right_inj p_ne_zero p_ne_top).mp
-          rw [← eLorentzNorm'_eq_integral_distribution_rpow, eLorentzNorm'_indicator_const (by simp) p_ne_zero p_ne_top]
+          rw [← eLorentzNorm'_exponent_one_right, eLorentzNorm'_indicator_const (by simp) p_ne_zero p_ne_top]
           simp
   · intro f hf h hf'
     by_cases f_zero : f =ᶠ[ae μ] 0
@@ -287,7 +287,7 @@ lemma HasRestrictedWeakType'.hasLorentzType [SigmaFinite ν]
   intro f hf
   have hf' : AEStronglyMeasurable (T f) ν := (hT f hf ∅ MeasurableSet.empty).1
   use (hT f hf ∅ MeasurableSet.empty).1
-  rw [eLorentzNorm_eq_eLorentzNorm' hpq.ne_zero hp hf', eLorentzNorm'_exponent_top]
+  rw [eLorentzNorm_eq_eLorentzNorm' hpq.ne_zero hp hf', eLorentzNorm'_exponent_top_right]
   apply iSup_le
   intro l
   by_cases l_zero : l = 0
@@ -419,7 +419,7 @@ lemma HasRestrictedWeakType'.of_hasRestrictedWeakType'_nnreal
   use T_meas hf
   have mul_unit {f : α → 𝕂} {c : 𝕂} (hc : c ∈ RCLike.Components) (hf : MemLorentz f p 1 μ) :
       MemLorentz (c • f) p 1 μ := by
-    refine hf.trans_le' <| eLorentzNorm_mono_enorm_ae (by fun_prop) <|
+    refine hf.trans_le' <| eLorentzNorm_mono_enorm_ae (hf.aestronglyMeasurable.const_smul c) <|
       .of_forall fun x ↦ ?_
     simp only [Pi.smul_apply, smul_eq_mul, enorm_mul]
     nth_rw 2 [← one_mul ‖f x‖ₑ]
@@ -435,7 +435,8 @@ lemma HasRestrictedWeakType'.of_hasRestrictedWeakType'_nnreal
   · exact MemLorentz.add
   · intro f c hc hf
     refine hf.trans_le' (eLorentzNorm_mono_enorm_ae ?_ ?_)
-    · fun_prop (maxTransitionDepth := 2) [RCLike.component]
+    · have := hf.aestronglyMeasurable
+      fun_prop (maxTransitionDepth := 2) [RCLike.component]
     · apply Eventually.of_forall
       intro x
       have : NNNorm 𝕂 := by infer_instance
@@ -549,7 +550,7 @@ lemma HasRestrictedWeakType.hasLorentzType [SigmaFinite μ] {𝕂 : Type*}
     constructor
     · apply T_meas
       rw [memLorentz_iff_memLorentz_embedRCLike, memLorentz_iff, const_def,
-        eLorentzNorm_indicator_const hF]
+        eLorentzNorm_indicator_const_eq_ite hF]
       simp only [one_ne_zero, ↓reduceIte, one_ne_top, enorm_NNReal, ENNReal.coe_one, mul_one,
         div_one, toReal_one, inv_one, ENNReal.rpow_one]
       split_ifs

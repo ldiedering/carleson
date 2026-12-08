@@ -83,13 +83,10 @@ lemma eLorentzNorm_eq_zero_of_ae_zero {f : α → ε} (h : f =ᵐ[μ] 0) :
   filter_upwards [h]
   simp +contextual
 
-@[simp]
+@[to_fun (attr := simp) eLorentzNorm_fun_zero]
 lemma eLorentzNorm_zero : eLorentzNorm (0 : α → ε) p q μ = 0 := by
   apply eLorentzNorm_eq_zero_of_ae_enorm_zero aestronglyMeasurable_zero
   simp
-
-@[simp]
-lemma eLorentzNorm_zero' : eLorentzNorm (fun _ : α ↦  (0 : ε)) p q μ = 0 := eLorentzNorm_zero
 
 end
 
@@ -190,7 +187,7 @@ lemma eLorentzNorm_eq_eLpNorm {f : α → ε} (hf : AEStronglyMeasurable f μ) :
     _ = eLpNorm f p μ := by congr; exact p_eq.symm
 
 variable {ε' : Type*} [TopologicalSpace ε'] [ContinuousENorm ε'] in
-lemma MemLorentz_iff_MemLp {f : α → ε'} : MemLorentz f p p μ ↔ MemLp f p μ :=
+lemma memLorentz_iff_memLp {f : α → ε'} : MemLorentz f p p μ ↔ MemLp f p μ :=
     ⟨fun h ↦ (eLorentzNorm_eq_eLpNorm h.aestronglyMeasurable).symm.trans_lt h,
     fun h ↦ (eLorentzNorm_eq_eLpNorm h.aestronglyMeasurable).trans_lt h⟩
 
@@ -199,7 +196,7 @@ variable {ε : Type*} [TopologicalSpace ε] [ESeminormedAddMonoid ε]
 lemma eLorentzNorm'_indicator_const {a : ε} (ha : ‖a‖ₑ ≠ ⊤)
   {s : Set α} (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤) :
     eLorentzNorm' (s.indicator (Function.const α a)) p 1 μ = p * (‖a‖ₑ * μ s ^ p⁻¹.toReal) := by
-  rw [eLorentzNorm'_eq_integral_distribution_rpow]
+  rw [eLorentzNorm'_exponent_one_right]
   congr
   simp_rw [distribution_indicator_const (ε := ε) (μ := μ) (s := s) (a := a)]
   unfold Set.indicator
@@ -258,16 +255,17 @@ lemma eLorentzNorm'_indicator_const' {a : ε} {s : Set α} (p_ne_zero : p ≠ 0)
   simp only [div_eq_mul_inv]
   ring
 
-lemma eLorentzNorm_indicator_const₀ {a : ε} {s : Set α} (hs : NullMeasurableSet s μ) :
-  eLorentzNorm (s.indicator (Function.const α a)) p q μ
-    = if p = 0 then 0
-      else if q = 0 then 0
-      else if p = ∞ then
-        (if μ s = 0 then 0 else if q = ∞ then ‖a‖ₑ else ∞ * ‖a‖ₑ)
-      else if q = ∞ then
-        μ s ^ p.toReal⁻¹ * ‖a‖ₑ
-      else
-        (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ * ‖a‖ₑ := by
+/-- The Lorentz seminorm of `s.indicator (Function.const α a)`, for all exponents `p` and `q`. -/
+lemma eLorentzNorm_indicator_const_eq_ite₀ {a : ε} {s : Set α} (hs : NullMeasurableSet s μ) :
+    eLorentzNorm (s.indicator (Function.const α a)) p q μ
+      = if p = 0 then 0
+        else if q = 0 then 0
+        else if p = ∞ then
+          (if μ s = 0 then 0 else if q = ∞ then ‖a‖ₑ else ∞ * ‖a‖ₑ)
+        else if q = ∞ then
+          μ s ^ p.toReal⁻¹ * ‖a‖ₑ
+        else
+          (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ * ‖a‖ₑ := by
   have hf : AEStronglyMeasurable (s.indicator (Function.const α a)) μ :=
     aestronglyMeasurable_const.indicator₀ hs
   rw [eLorentzNorm, ite_eq_left hf]
@@ -283,7 +281,7 @@ lemma eLorentzNorm_indicator_const₀ {a : ε} {s : Set α} (hs : NullMeasurable
     exact eLpNormEssSup_indicator_const_eq s a h₅
   · simp [h₆]
   · have hp : 0 < p.toReal⁻¹ := by positivity [ENNReal.toReal_pos h₀ h₁]
-    rw [h₇, eLorentzNorm'_exponent_top, mul_comm]
+    rw [h₇, eLorentzNorm'_exponent_top_right, mul_comm]
     calc _
       _ = ⨆ (t : ℝ≥0) (_ : (t : ℝ≥0∞) < ‖a‖ₑ), t * μ s ^ p.toReal⁻¹ := by
         refine iSup_congr fun t ↦ ?_
@@ -295,16 +293,39 @@ lemma eLorentzNorm_indicator_const₀ {a : ε} {s : Set α} (hs : NullMeasurable
           (ENNReal.le_of_forall_nnreal_lt fun r hr ↦ le_iSup₂_of_le r hr le_rfl)
   · exact eLorentzNorm'_indicator_const' h₀ h₁ h₆ h₇
 
-lemma eLorentzNorm_indicator_const {a : ε} {s : Set α} (hs : MeasurableSet s) :
-  eLorentzNorm (s.indicator (Function.const α a)) p q μ
-    = if p = 0 then 0
-      else if q = 0 then 0
-      else if p = ∞ then
-        (if μ s = 0 then 0 else if q = ∞ then ‖a‖ₑ else ∞ * ‖a‖ₑ)
-      else if q = ∞ then
-        μ s ^ p.toReal⁻¹ * ‖a‖ₑ
-      else
-        (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ * ‖a‖ₑ :=
-    eLorentzNorm_indicator_const₀ hs.nullMeasurableSet
+/-- The Lorentz seminorm of `s.indicator (Function.const α a)`, for all exponents `p` and `q`. -/
+lemma eLorentzNorm_indicator_const_eq_ite {a : ε} {s : Set α} (hs : MeasurableSet s) :
+    eLorentzNorm (s.indicator (Function.const α a)) p q μ
+      = if p = 0 then 0
+        else if q = 0 then 0
+        else if p = ∞ then
+          (if μ s = 0 then 0 else if q = ∞ then ‖a‖ₑ else ∞ * ‖a‖ₑ)
+        else if q = ∞ then
+          μ s ^ p.toReal⁻¹ * ‖a‖ₑ
+        else
+          (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ * ‖a‖ₑ :=
+  eLorentzNorm_indicator_const_eq_ite₀ hs.nullMeasurableSet
+
+lemma eLorentzNorm_indicator_const₀ {a : ε} {s : Set α} (hs : NullMeasurableSet s μ)
+    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ∞) :
+    eLorentzNorm (s.indicator (Function.const α a)) p q μ
+      = (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ * ‖a‖ₑ := by
+  simp [eLorentzNorm_indicator_const_eq_ite₀ hs, p_ne_zero, p_ne_top, q_ne_zero, q_ne_top]
+
+lemma eLorentzNorm_indicator_const {a : ε} {s : Set α} (hs : MeasurableSet s)
+    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ∞) :
+    eLorentzNorm (s.indicator (Function.const α a)) p q μ
+      = (p / q) ^ q.toReal⁻¹ * μ s ^ p.toReal⁻¹ * ‖a‖ₑ :=
+  eLorentzNorm_indicator_const₀ hs.nullMeasurableSet p_ne_zero p_ne_top q_ne_zero q_ne_top
+
+lemma eLorentzNorm_indicator_const_exponent_top_right₀ {a : ε} {s : Set α}
+    (hs : NullMeasurableSet s μ) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
+    eLorentzNorm (s.indicator (Function.const α a)) p ∞ μ = μ s ^ p.toReal⁻¹ * ‖a‖ₑ := by
+  simp [eLorentzNorm_indicator_const_eq_ite₀ hs, p_ne_zero, p_ne_top]
+
+lemma eLorentzNorm_indicator_const_exponent_top_right {a : ε} {s : Set α} (hs : MeasurableSet s)
+    (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) :
+    eLorentzNorm (s.indicator (Function.const α a)) p ∞ μ = μ s ^ p.toReal⁻¹ * ‖a‖ₑ :=
+  eLorentzNorm_indicator_const_exponent_top_right₀ hs.nullMeasurableSet p_ne_zero p_ne_top
 
 end MeasureTheory
