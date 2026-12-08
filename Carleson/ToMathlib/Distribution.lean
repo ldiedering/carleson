@@ -619,6 +619,11 @@ lemma distribution_smul_measure [ENorm ε] {f : α → ε} (c : ℝ≥0∞) :
     distribution f t (c • μ) = c * distribution f t μ := by
   simp [distribution]
 
+@[simp]
+lemma distribution_add_measure [ENorm ε] {f : α → ε} {ν : Measure α} :
+    distribution f t (μ + ν) = distribution f t μ + distribution f t ν := by
+  simp [distribution]
+
 lemma _root_.MeasurableEmbedding.distribution_map [ENorm ε] {g : β → ε} {f : α → β}
     (hf : MeasurableEmbedding f) :
     distribution g t (Measure.map f μ) = distribution (g ∘ f) t μ :=

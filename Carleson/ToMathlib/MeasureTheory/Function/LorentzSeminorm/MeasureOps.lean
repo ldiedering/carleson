@@ -1,6 +1,8 @@
 module
 
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Basic
+public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
+public import Mathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
 
 /-!
 # The Lorentz seminorm under operations on the measure
@@ -15,6 +17,8 @@ All results follow from `eLorentzNorm_congr_distribution` and the corresponding 
 ## Main results
 
 * `eLorentzNorm_mono_measure`, `MemLorentz.mono_measure`, `MemLorentz.restrict`
+* `eLorentzNorm_add_measure_le`: a quasi-triangle inequality in the measure;
+  `MemLorentz.add_measure`, `memLorentz_add_measure`
 * `eLorentzNorm_smul_measure_of_ne_zero`: `‖f‖_{L^{p,q}(c • μ)} = c ^ (1 / p) * ‖f‖_{L^{p,q}(μ)}`
 * `eLorentzNorm_map_measure`, `MeasurableEmbedding.eLorentzNorm_map_measure`,
   `eLorentzNorm_comp_measurePreserving`
@@ -91,6 +95,83 @@ theorem MemLorentz.right_of_add_measure {f : α → ε} (h : MemLorentz f p q (�
   h.mono_measure <| Measure.le_add_left <| le_refl _
 
 end MonoMeasure
+
+section AddMeasure
+
+open ENNReal
+
+variable [TopologicalSpace ε] [ContinuousENorm ε]
+
+omit [TopologicalSpace ε] [ContinuousENorm ε] in
+lemma eLorentzNorm'_add_measure_le [ENorm ε] (f : α → ε) (μ ν : Measure α) :
+    eLorentzNorm' f p q (μ + ν)
+      ≤ LpAddConst p * LpAddConst q * (eLorentzNorm' f p q μ + eLorentzNorm' f p q ν) := by
+  simp only [eLorentzNorm']
+  rw [← mul_add, ← mul_assoc, mul_comm (LpAddConst _ * _), mul_assoc]
+  gcongr
+  rw [mul_comm (LpAddConst _), mul_assoc, mul_add,
+    ← eLpNorm_const_smul'' (LpAddConst_lt_top _).ne,
+    ← eLpNorm_const_smul'' (LpAddConst_lt_top _).ne]
+  refine (eLpNorm_add_le' _).trans' (eLpNorm_mono_enorm (by fun_prop) fun t ↦ ?_)
+  simp only [ENNReal.toReal_inv, enorm_eq_self, Pi.add_apply, Pi.smul_apply, smul_eq_mul,
+    distribution_add_measure]
+  rw [← mul_add, ← mul_add, ← mul_assoc, mul_comm (LpAddConst _), mul_assoc]
+  gcongr
+  exact ENNReal.rpow_add_le_mul_rpow_add_rpow'' _ _
+
+/-- A quasi-triangle inequality for the Lorentz seminorm with respect to the measure.
+
+The constant `LpAddConst p * LpAddConst q` is optimal unless `p < 1` and `q < 1`:
+* taking `ν = μ` shows that the constant has to be at least `LpAddConst p`, since
+  `eLorentzNorm f p q (2 • μ) = 2 ^ (1 / p) * eLorentzNorm f p q μ`;
+* taking `f` equal to `a` on a set of `μ`-measure `m₁` and to `b` on a disjoint set of `ν`-measure
+  `m₂` with `a * m₁ ^ (1 / p) = b * m₂ ^ (1 / p)` and `m₂ / m₁ → 0` shows that the constant has to
+  be at least `LpAddConst q`.
+
+If both `p < 1` and `q < 1`, the constant is not optimal: e.g. for `p = q < 1`, the sharp constant
+is `LpAddConst p`, since `eLorentzNorm f p p = eLpNorm f p`. -/
+-- TODO: find and prove the optimal constant in the case `p < 1` and `q < 1`. It is at least
+-- `max (LpAddConst p) (LpAddConst q)` and at most `LpAddConst p * LpAddConst q`.
+theorem eLorentzNorm_add_measure_le [PseudoMetrizableSpace ε] (f : α → ε) (μ ν : Measure α) :
+    eLorentzNorm f p q (μ + ν)
+      ≤ LpAddConst p * LpAddConst q * (eLorentzNorm f p q μ + eLorentzNorm f p q ν) := by
+  have hC : LpAddConst p * LpAddConst q ≠ 0 :=
+    mul_ne_zero (zero_lt_one.trans_le one_le_LpAddConst).ne'
+      (zero_lt_one.trans_le one_le_LpAddConst).ne'
+  by_cases hμ : AEStronglyMeasurable f μ; swap
+  · simp [eLorentzNorm_of_not_aestronglyMeasurable hμ, ENNReal.mul_top hC]
+  by_cases hν : AEStronglyMeasurable f ν; swap
+  · simp [eLorentzNorm_of_not_aestronglyMeasurable hν, ENNReal.mul_top hC]
+  have hess : eLpNormEssSup f (μ + ν)
+      ≤ LpAddConst p * LpAddConst q * (eLpNormEssSup f μ + eLpNormEssSup f ν) := by
+    rw [eLpNormEssSup_add_measure]
+    refine (max_le_add_of_nonneg (by simp) (by simp)).trans ?_
+    nth_rw 1 [← one_mul (_ + _)]
+    gcongr
+    rw [← one_mul 1]
+    gcongr <;> exact one_le_LpAddConst
+  simp only [eLorentzNorm, hμ, hν, hμ.add_measure hν, ↓reduceIte]
+  split_ifs
+  · simp
+  · simp
+  · exact hess
+  · rw [← mul_add, ← mul_assoc, mul_comm _ ∞, mul_assoc]
+    gcongr
+  · exact eLorentzNorm'_add_measure_le f μ ν
+
+theorem MemLorentz.add_measure [PseudoMetrizableSpace ε] {f : α → ε} (hμ : MemLorentz f p q μ)
+    (hν : MemLorentz f p q ν) :
+    MemLorentz f p q (μ + ν) :=
+  (eLorentzNorm_add_measure_le f μ ν).trans_lt <| ENNReal.mul_lt_top
+    (ENNReal.mul_lt_top (LpAddConst_lt_top _) (LpAddConst_lt_top _))
+    (ENNReal.add_lt_top.2 ⟨hμ, hν⟩)
+
+theorem memLorentz_add_measure [PseudoMetrizableSpace ε] {f : α → ε} :
+    MemLorentz f p q (μ + ν) ↔ MemLorentz f p q μ ∧ MemLorentz f p q ν where
+  mp h := ⟨h.left_of_add_measure, h.right_of_add_measure⟩
+  mpr h := h.1.add_measure h.2
+
+end AddMeasure
 
 section SMulMeasure
 
