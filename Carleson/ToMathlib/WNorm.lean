@@ -201,26 +201,9 @@ section ContinuousENorm
 
 variable [TopologicalSpace ε] [ContinuousENorm ε] {f : α → ε}
 
-lemma iSup_mul_distribution_rpow_le_eLpNorm' (hf : AEStronglyMeasurable f μ) {p : ℝ} (p0 : 0 < p) :
-    ⨆ t : ℝ≥0, t * distribution f t μ ^ p⁻¹ ≤ eLpNorm' f p μ := by
-  refine iSup_le (fun t ↦ ?_)
-  simp_rw [distribution, eLpNorm']
-  have p0' : 0 ≤ 1 / p := (div_pos one_pos p0).le
-  have set_eq : {x | ofNNReal t < ‖f x‖ₑ} = {x | ofNNReal t ^ p < ‖f x‖ₑ ^ p} := by
-    simp [ENNReal.rpow_lt_rpow_iff p0]
-  have : ofNNReal t = (ofNNReal t ^ p) ^ (1 / p) := by simp [p0.ne']
-  nth_rewrite 1 [inv_eq_one_div p, this, ← mul_rpow_of_nonneg _ _ p0', set_eq]
-  refine rpow_le_rpow ?_ p0'
-  refine le_trans ?_ <| mul_meas_ge_le_lintegral₀ (hf.enorm.pow_const p) (ofNNReal t ^ p)
-  gcongr
-  exact fun x ↦ le_of_lt x
-
-lemma wnorm_le_eLpNorm (hf : AEStronglyMeasurable f μ) {p : ℝ≥0∞} (hp : 0 < p) :
-    wnorm f p μ ≤ eLpNorm f p μ := by
-  by_cases h : p = ⊤
-  · simp [h, wnorm_top hf, eLpNorm_exponent_top hf]
-  · rw [wnorm_eq_iSup_mul_distribution_rpow hf hp.ne' h, eLpNorm_eq_eLpNorm' hp.ne' h hf]
-    exact iSup_mul_distribution_rpow_le_eLpNorm' hf (toReal_pos hp.ne' h)
+lemma wnorm_le_eLpNorm (hf : AEStronglyMeasurable f μ) {p : ℝ≥0∞} :
+    wnorm f p μ ≤ eLpNorm f p μ :=
+  eLorentzNorm_exponent_top_right_le_eLpNorm hf
 
 lemma MemLp.memWLp (hp : 0 < p) (hf : MemLp f p μ) : MemWLp f p μ :=
   memWLp_iff_memLorentz.mpr (MemLorentz.mono_exponent_right hp le_top (memLorentz_iff_memLp.mpr hf))

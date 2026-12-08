@@ -143,9 +143,9 @@ lemma HasStrongType.memLp (h : HasStrongType T p p' μ ν c) (hf₁ : MemLp f₁
     (hc : c < ⊤ := by finiteness) : MemLp (T f₁) p' ν :=
   h f₁ hf₁ |>.2.trans_lt <| mul_lt_top hc hf₁
 
-lemma HasStrongType.hasWeakType (hp' : 0 < p')
+lemma HasStrongType.hasWeakType
     (h : HasStrongType T p p' μ ν c) : HasWeakType T p p' μ ν c :=
-  fun f hf ↦ ⟨(h f hf).1, wnorm_le_eLpNorm (h f hf).1 hp' |>.trans (h f hf).2⟩
+  fun f hf ↦ ⟨(h f hf).1, wnorm_le_eLpNorm (h f hf).1 |>.trans (h f hf).2⟩
 
 lemma HasStrongType.toReal {T : (α → ε₁) → (α' → ℝ≥0∞)} (h : HasStrongType T p p' μ ν c) :
     HasStrongType (T · · |>.toReal) p p' μ ν c :=
@@ -196,11 +196,11 @@ lemma HasStrongType.hasBoundedStrongType (h : HasStrongType T p p' μ ν c) :
     HasBoundedStrongType T p p' μ ν c :=
   fun f hf ↦ h f (hf.memLp _)
 
-lemma HasBoundedStrongType.hasBoundedWeakType (hp' : 0 < p')
+lemma HasBoundedStrongType.hasBoundedWeakType
     (h : HasBoundedStrongType T p p' μ ν c) :
     HasBoundedWeakType T p p' μ ν c :=
   fun f hf ↦
-    ⟨(h f hf).1, wnorm_le_eLpNorm (h f hf).1 hp' |>.trans (h f hf).2⟩
+    ⟨(h f hf).1, wnorm_le_eLpNorm (h f hf).1 |>.trans (h f hf).2⟩
 
 set_option backward.isDefEq.respectTransparency false in
 lemma HasBoundedStrongType.const_smul {T : (α → ε₁) → α' → ℝ≥0∞}
