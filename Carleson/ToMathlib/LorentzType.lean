@@ -170,8 +170,8 @@ theorem HasRestrictedWeakType.hasRestrictedWeakType'_nnreal
           gcongr
           apply hT.without_finiteness p_ne_zero p_ne_top hpq.symm.ne_zero q_ne_top c_pos T_zero_of_ae_zero s G hs hG
         _ = c * (‖a‖ₑ * μ s ^ p⁻¹.toReal) * (ν G) ^ q⁻¹.toReal := by ring
-        _ = (c / p) * eLorentzNorm' (s.indicator (Function.const α a)) p 1 μ * ν G ^ q⁻¹.toReal := by
-          rw [eLorentzNorm'_indicator_const (by simp) p_ne_zero p_ne_top]
+        _ = (c / p) * eLorentzNorm' (s.indicator fun _ ↦ a) p 1 μ * ν G ^ q⁻¹.toReal := by
+          rw [eLorentzNorm'_indicator_const_exponent_one_right p_ne_zero p_ne_top]
           rw [← mul_assoc (c / p), ENNReal.div_mul_cancel p_ne_zero p_ne_top]
     · rename_i f a s hs hfs hf hg
       rw [FunLike.coe_add]
@@ -224,7 +224,8 @@ theorem HasRestrictedWeakType.hasRestrictedWeakType'_nnreal
           rw [add_comm]
           congr
           apply (ENNReal.mul_right_inj p_ne_zero p_ne_top).mp
-          rw [← eLorentzNorm'_exponent_one_right, eLorentzNorm'_indicator_const (by simp) p_ne_zero p_ne_top]
+          rw [← eLorentzNorm'_exponent_one_right, ← const_def,
+            eLorentzNorm'_indicator_const_exponent_one_right p_ne_zero p_ne_top]
           simp
   · intro f hf h hf'
     by_cases f_zero : f =ᶠ[ae μ] 0
@@ -549,7 +550,7 @@ lemma HasRestrictedWeakType.hasLorentzType [SigmaFinite μ] {𝕂 : Type*}
     have := hT F G hF F_finite hG G_finite
     constructor
     · apply T_meas
-      rw [memLorentz_iff_memLorentz_embedRCLike, memLorentz_iff, const_def,
+      rw [memLorentz_iff_memLorentz_embedRCLike, memLorentz_iff,
         eLorentzNorm_indicator_const_eq_ite hF]
       simp only [one_ne_zero, ↓reduceIte, one_ne_top, enorm_NNReal, ENNReal.coe_one, mul_one,
         div_one, toReal_one, inv_one, ENNReal.rpow_one]

@@ -29,7 +29,8 @@ variable {α ε : Type*} {m : MeasurableSpace α}
 
 open ENNReal in
 theorem eLorentzNorm_add_le_two_rpow_mul [ContinuousAdd ε] :
-    eLorentzNorm (f + g) p q μ ≤ 2 ^ p.toReal⁻¹ * LpAddConst q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
+    eLorentzNorm (f + g) p q μ ≤
+      2 ^ p.toReal⁻¹ * LpAddConst q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
   have hC : 2 ^ p.toReal⁻¹ * LpAddConst q ≠ 0 :=
     mul_ne_zero (by simp) (zero_lt_one.trans_le one_le_LpAddConst).ne'
   by_cases hf : AEStronglyMeasurable f μ; swap
@@ -40,19 +41,25 @@ theorem eLorentzNorm_add_le_two_rpow_mul [ContinuousAdd ε] :
   split_ifs with p_zero p_top q_zero q_top
   · simp
   · simp
-  · unfold LpAddConst
-    simp only [p_top, toReal_top, _root_.inv_zero, rpow_zero, q_top, Set.mem_Ioo, zero_lt_top,
-      not_top_lt, and_false, ↓reduceIte, mul_one, one_mul]
+  · simp only [LpAddConst, p_top, toReal_top, _root_.inv_zero, rpow_zero, q_top, Set.mem_Ioo,
+      zero_lt_top, not_top_lt, and_false, ↓reduceIte, mul_one, one_mul]
     exact eLpNormEssSup_add_le
   · simp only [p_top, toReal_top, _root_.inv_zero, rpow_zero, one_mul]
     rw [← mul_add, ← mul_assoc, ENNReal.mul_top]
     · gcongr
       exact eLpNormEssSup_add_le
-    unfold LpAddConst
+    rw [LpAddConst]
     split_ifs <;> simp
   rw [eLorentzNorm'_eq_eLpNorm_rearrangement p_zero p_top]
+  have h2 (f : α → ε) :
+      (fun t : ℝ≥0 ↦ (2 * (t : ℝ≥0∞)) ^ p⁻¹.toReal * rearrangement f (2 * t / 2) μ) =
+        (2 : ℝ≥0∞) ^ p⁻¹.toReal • fun t : ℝ≥0 ↦ (t : ℝ≥0∞) ^ p⁻¹.toReal * rearrangement f t μ := by
+    ext t
+    rw [ENNReal.mul_rpow_of_nonneg _ _ (by simp), Pi.smul_apply, smul_eq_mul, mul_assoc,
+      mul_div_assoc, ENNReal.mul_div_cancel (by norm_num) (by norm_num)]
   calc _
-    _ ≤ eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * (rearrangement f (t / 2) μ + rearrangement g (t / 2) μ))
+    _ ≤ eLpNorm (fun (t : ℝ≥0) ↦
+          ↑t ^ p⁻¹.toReal * (rearrangement f (t / 2) μ + rearrangement g (t / 2) μ))
           q (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹)) := by
       apply eLpNorm_mono_enorm (by fun_prop)
       intro t
@@ -60,38 +67,28 @@ theorem eLorentzNorm_add_le_two_rpow_mul [ContinuousAdd ε] :
       gcongr
       convert! rearrangement_add_le
       simp
-    _ ≤ LpAddConst q * (eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement f (t / 2) μ) q (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))
-        + eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement g (t / 2) μ) q (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))) := by
-      simp_rw [mul_add ( _ ^ _)]
+    _ ≤ LpAddConst q *
+        (eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement f (t / 2) μ) q
+            (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹)) +
+          eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement g (t / 2) μ) q
+            (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))) := by
+      simp_rw [mul_add (_ ^ _)]
       apply eLpNorm_add_le'
-    _ = LpAddConst q * 2 ^ p.toReal⁻¹ * (eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement f t μ) q (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))
-        + eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement g t μ) q (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))) := by
+    _ = LpAddConst q * 2 ^ p.toReal⁻¹ *
+        (eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement f t μ) q
+            (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹)) +
+          eLpNorm (fun (t : ℝ≥0) ↦ ↑t ^ p⁻¹.toReal * rearrangement g t μ) q
+            (volume.withDensity (fun (t : ℝ≥0) ↦ t⁻¹))) := by
       rw [mul_assoc]
       congr
       rw [← eLpNorm_withDensity_scale_constant' (a := 2) (by fun_prop) (by norm_num)]
       nth_rw 2 [← eLpNorm_withDensity_scale_constant' (a := 2) (by fun_prop) (by norm_num)]
       simp only [coe_mul, coe_ofNat]
-      conv in (2 * _) ^ p⁻¹.toReal => rw [ENNReal.mul_rpow_of_nonneg _ _ (by simp)]
-      conv in (2 * _) ^ p⁻¹.toReal => rw [ENNReal.mul_rpow_of_nonneg _ _ (by simp)]
-      have : ∀ {f : α → ε}, (fun (t : ℝ≥0) ↦ 2 ^ p⁻¹.toReal * t ^ p⁻¹.toReal * rearrangement f (2 * t / 2) μ)
-          = (2 : ℝ≥0∞) ^ p⁻¹.toReal • fun (t : ℝ≥0) ↦ t ^ p⁻¹.toReal * rearrangement f (2 * t / 2) μ := by
-        intro f
-        ext t
-        simp only [toReal_inv, Pi.smul_apply, smul_eq_mul]
-        ring
-      rw [this, this, eLpNorm_const_smul'' (by simp), eLpNorm_const_smul'' (by simp), ← mul_add]
-      congr
-      · simp
-      all_goals
-      · ext t
-        congr
-        rw [mul_div_assoc]
-        apply ENNReal.mul_div_cancel
-          <;> norm_num
+      rw [h2, h2, eLpNorm_const_smul'' (by simp), eLpNorm_const_smul'' (by simp), ← mul_add,
+        toReal_inv]
     _ = 2 ^ p.toReal⁻¹ * LpAddConst q * (eLorentzNorm' f p q μ + eLorentzNorm' g p q μ) := by
-      rw [mul_comm (LpAddConst q)]
-      symm; congr <;>
-      · exact eLorentzNorm'_eq_eLpNorm_rearrangement p_zero p_top
+      rw [mul_comm (LpAddConst q), eLorentzNorm'_eq_eLpNorm_rearrangement p_zero p_top,
+        eLorentzNorm'_eq_eLpNorm_rearrangement p_zero p_top]
 
 /-- The function `k` in the proof of Theorem 6.7 in https://doi.org/10.1007/978-3-319-30034-4 -/
 noncomputable def lorentzHelper (f : α → ε) (p q : ℝ≥0∞) (μ : Measure α) : ℝ≥0 → ℝ≥0∞ :=
@@ -99,14 +96,14 @@ noncomputable def lorentzHelper (f : α → ε) (p q : ℝ≥0∞) (μ : Measure
     (fun (t : ℝ≥0) ↦ (t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) ^ (q.toReal - 1))
 
 lemma eLpNorm_lorentzHelper (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
-  (one_le_q : 1 ≤ q) (q_ne_top : q ≠ ⊤)
-  (hf : eLorentzNorm' f p q μ ≠ 0) (hf' : eLorentzNorm' f p q μ ≠ ⊤) :
+    (one_le_q : 1 ≤ q) (q_ne_top : q ≠ ⊤)
+    (hf : eLorentzNorm' f p q μ ≠ 0) (hf' : eLorentzNorm' f p q μ ≠ ⊤) :
     eLpNorm (lorentzHelper f p q μ) q.conjExponent = 1 := by
   have q_ne_zero : q ≠ 0 := by aesop
-  have q'_ne_zero : q.conjExponent ≠ 0 := (ENNReal.HolderConjugate.conjExponent one_le_q).symm.ne_zero
+  have hq := ENNReal.HolderConjugate.conjExponent one_le_q
+  have q'_ne_zero : q.conjExponent ≠ 0 := hq.symm.ne_zero
   by_cases q_ne_one : q = 1
-  · unfold lorentzHelper
-    rw [q_ne_one]
+  · rw [lorentzHelper, q_ne_one]
     simp only [ENNReal.toReal_one, sub_self, ENNReal.rpow_zero, ENNReal.toReal_inv, inv_one,
       one_smul]
     convert eLpNorm_exponent_top aestronglyMeasurable_const
@@ -117,11 +114,11 @@ lemma eLpNorm_lorentzHelper (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
     rw [tsub_eq_zero_iff_le]
     contrapose q_ne_one
     exact le_antisymm q_ne_one one_le_q
-  have q'_ne_top : q.conjExponent ≠ ⊤ := (ENNReal.HolderConjugate.conjExponent one_le_q).symm.ne_top_iff_ne_one.mpr q_ne_one
-  unfold lorentzHelper
-  rw [eLpNorm_const_smul''' (by fun_prop)]
-  rw [eLorentzNorm'_eq_eLpNorm_rearrangement' p_ne_zero p_ne_top, eLpNorm_eq_lintegral_rpow_enorm_toReal q_ne_zero q_ne_top (by fun_prop),
-      eLpNorm_eq_lintegral_rpow_enorm_toReal q'_ne_zero q'_ne_top (by fun_prop)] at *
+  have q'_ne_top : q.conjExponent ≠ ⊤ := hq.symm.ne_top_iff_ne_one.mpr q_ne_one
+  rw [lorentzHelper, eLpNorm_const_smul''' (by fun_prop)]
+  rw [eLorentzNorm'_eq_eLpNorm_rearrangement' p_ne_zero p_ne_top,
+    eLpNorm_eq_lintegral_rpow_enorm_toReal q_ne_zero q_ne_top (by fun_prop),
+    eLpNorm_eq_lintegral_rpow_enorm_toReal q'_ne_zero q'_ne_top (by fun_prop)] at *
   simp only [ENNReal.toReal_inv, enorm_eq_self, one_div] at *
   rw [← ENNReal.rpow_mul]
   simp_rw [← ENNReal.rpow_mul]
@@ -149,13 +146,12 @@ lemma eLpNorm_lorentzHelper (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
     rw [hf', ENNReal.top_rpow_of_pos]
     exact inv_pos.mpr (ENNReal.toReal_pos q_ne_zero q_ne_top)
 
-
 theorem antitone_rpow_inv_sub_inv (q_le_p : q ≤ p) (q_zero : q ≠ 0) :
     Antitone fun (x : ℝ≥0) ↦ (ENNReal.ofNNReal x) ^ (p.toReal⁻¹ - q.toReal⁻¹) := by
   have p_zero : p ≠ 0 := by
     aesop
   intro x y h
-  simp only
+  dsimp only
   apply ENNReal.rpow_le_rpow_of_nonpos _ (by simpa)
   simp only [tsub_le_iff_right, zero_add]
   by_cases p_top : p = ⊤
@@ -171,8 +167,7 @@ theorem antitone_rpow_inv_sub_inv (q_le_p : q ≤ p) (q_zero : q ≠ 0) :
 lemma antitone_lorentzHelper (hq : 1 ≤ q) (q_le_p : q ≤ p) (p_top : p ≠ ⊤) :
     Antitone (lorentzHelper f p q μ) := by
   intro x y h
-  unfold lorentzHelper
-  simp only [ENNReal.toReal_inv, Pi.smul_apply, smul_eq_mul]
+  simp only [lorentzHelper, ENNReal.toReal_inv, Pi.smul_apply, smul_eq_mul]
   gcongr 2
   · simp only [sub_nonneg]
     apply ENNReal.one_le_toReal hq (q_le_p.trans_lt p_top.lt_top)
@@ -182,48 +177,25 @@ lemma antitone_lorentzHelper (hq : 1 ≤ q) (q_le_p : q ≤ p) (p_top : p ≠ �
 
 @[fun_prop]
 lemma lorentzHelper_measurable : Measurable (lorentzHelper f p q μ) := by
-  unfold lorentzHelper
+  rw [lorentzHelper]
   fun_prop
 
 lemma eLorentzNorm'_eq_lintegral_lorentzHelper_mul (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
-  (hq : 1 ≤ q) (q_ne_top : q ≠ ⊤) (f_ne_top : eLorentzNorm' f p q μ ≠ ⊤) :
-    eLorentzNorm' f p q μ
-      = eLpNorm (lorentzHelper f p q μ * fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) 1 := by
-  unfold lorentzHelper
-  simp only [Algebra.smul_mul_assoc]
+    (hq : 1 ≤ q) (q_ne_top : q ≠ ⊤) (f_ne_top : eLorentzNorm' f p q μ ≠ ⊤) :
+    eLorentzNorm' f p q μ =
+      eLpNorm (lorentzHelper f p q μ *
+        fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) 1 := by
+  have h (x : ℝ≥0∞) : x ^ (q.toReal - 1) * x = ‖x‖ₑ ^ q.toReal := by
+    rw [enorm_eq_self]
+    nth_rw 2 [← ENNReal.rpow_one x]
+    rw [← ENNReal.rpow_add_of_nonneg _ _
+      (sub_nonneg.2 (ENNReal.one_le_toReal hq q_ne_top.lt_top)) zero_le_one, sub_add_cancel]
+  simp only [lorentzHelper, Algebra.smul_mul_assoc]
   rw [eLpNorm_const_smul''' (by fun_prop), Pi.mul_def]
-  conv =>
-    rhs
-    congr
-    rfl
-    congr
-    intro t
-    rw [mul_comm]
-    congr
-    rw [← ENNReal.rpow_one (_ * rearrangement _ _ _)]
-  conv =>
-    rhs
-    congr
-    rfl
-    congr
-    intro t
-    rw [← ENNReal.rpow_add_of_nonneg, add_sub_cancel]
-    rfl
-    exact zero_le_one
-    tactic =>
-      simp only [sub_nonneg]
-      rw [← ENNReal.ofReal_le_iff_le_toReal q_ne_top]
-      simpa
-  conv =>
-    rhs
-    congr; rfl
-    congr
-    intro t
-    congr
-    rw [← enorm_eq_self (_ * _)]
-  rw [eLpNorm_enorm_rpow _ (by fun_prop) (ENNReal.toReal_pos (by aesop) q_ne_top)]
-  rw [one_mul, ENNReal.ofReal_toReal q_ne_top]
-  rw [← eLorentzNorm'_eq_eLpNorm_rearrangement' p_ne_zero p_ne_top, ← ENNReal.rpow_add_of_add_pos f_ne_top _ _ (by simp)]
+  simp_rw [h]
+  rw [eLpNorm_enorm_rpow _ (by fun_prop) (ENNReal.toReal_pos (by aesop) q_ne_top), one_mul,
+    ENNReal.ofReal_toReal q_ne_top, ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_ne_zero p_ne_top,
+    ← ENNReal.rpow_add_of_add_pos f_ne_top _ _ (by simp)]
   simp
 
 open ENNReal in
@@ -259,8 +231,10 @@ theorem eLorentzNorm_add_le [SigmaFinite μ] [ContinuousAdd ε] (one_le_q : 1 �
       apply mul_ne_top (by simp) (LpAddConst_lt_top _).ne
   rw [eLorentzNorm'_eq_lintegral_lorentzHelper_mul p_zero p_top one_le_q q_top hfg']
   calc _
-    _ ≤ eLpNorm (lorentzHelper (f + g) p q μ * fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * (rearrangement f t μ + rearrangement g t μ)) 1 := by
-      rw [eLpNorm_one_eq_lintegral_enorm (by fun_prop), eLpNorm_one_eq_lintegral_enorm (by fun_prop)]
+    _ ≤ eLpNorm (lorentzHelper (f + g) p q μ * fun (t : ℝ≥0) ↦
+          t ^ (p⁻¹.toReal - q⁻¹.toReal) * (rearrangement f t μ + rearrangement g t μ)) 1 := by
+      rw [eLpNorm_one_eq_lintegral_enorm (by fun_prop),
+        eLpNorm_one_eq_lintegral_enorm (by fun_prop)]
       simp only [toReal_inv, Pi.mul_apply, enorm_eq_self]
       simp_rw [← mul_assoc]
       apply lintegral_antitone_mul_le (by fun_prop) (by fun_prop)
@@ -271,28 +245,34 @@ theorem eLorentzNorm_add_le [SigmaFinite μ] [ContinuousAdd ε] (one_le_q : 1 �
             setLIntegral_ennreal_eq_setLintegral_of_nnreal measurableSet_Iio,
             setLIntegral_ennreal_eq_setLintegral_of_nnreal measurableSet_Iio] at this
         convert this <;> aesop
-      · apply Antitone.mul' (antitone_lorentzHelper one_le_q q_le_p p_top) (antitone_rpow_inv_sub_inv q_le_p (zero_lt_one.trans_le one_le_q).ne')
-    _ ≤ eLpNorm (lorentzHelper (f + g) p q μ * fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) 1
-        + eLpNorm (lorentzHelper (f + g) p q μ * fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement g t μ) 1 := by
+      · exact (antitone_lorentzHelper one_le_q q_le_p p_top).mul'
+          (antitone_rpow_inv_sub_inv q_le_p (zero_lt_one.trans_le one_le_q).ne')
+    _ ≤ eLpNorm (lorentzHelper (f + g) p q μ * fun (t : ℝ≥0) ↦
+            t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) 1 +
+          eLpNorm (lorentzHelper (f + g) p q μ * fun (t : ℝ≥0) ↦
+            t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement g t μ) 1 := by
       apply (eLpNorm_add_le le_rfl).trans'
       apply le_of_eq
       congr
       rw [← mul_add]
       congr with t
-      simp
-      ring
-    _ ≤ eLpNorm (lorentzHelper (f + g) p q μ) q.conjExponent * eLpNorm (fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) q
-        + eLpNorm (lorentzHelper (f + g) p q μ) q.conjExponent * eLpNorm (fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement g t μ) q := by
+      simp only [Pi.add_apply, mul_add]
+    _ ≤ eLpNorm (lorentzHelper (f + g) p q μ) q.conjExponent *
+            eLpNorm (fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) q +
+          eLpNorm (lorentzHelper (f + g) p q μ) q.conjExponent *
+            eLpNorm (fun (t : ℝ≥0) ↦ t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement g t μ) q := by
       gcongr <;>
-      · apply eLpNorm_le_eLpNorm_mul_eLpNorm_ennreal (by fun_prop) (by fun_prop) (hpqr := (HolderConjugate.conjExponent one_le_q).symm)
+      · exact eLpNorm_le_eLpNorm_mul_eLpNorm_ennreal (by fun_prop) (by fun_prop)
+          (hpqr := (HolderConjugate.conjExponent one_le_q).symm)
     _ = eLorentzNorm' f p q μ + eLorentzNorm' g p q μ := by
       rw [eLpNorm_lorentzHelper p_zero p_top one_le_q q_top hfg hfg', one_mul, one_mul,
-        ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_zero p_top, ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_zero p_top]
+        ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_zero p_top,
+        ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_zero p_top]
 
 open ENNReal
 
-/-- A constant for the inequality `‖f + g‖_{L^{p,q}} ≤ C * (‖f‖_{L^{p,q}} + ‖g‖_{L^{p,q}})`. It is equal to `1`
-if `p = 0` or `1 ≤ r ≤ p` and `2^(1/p) * LpAddConst r` else. -/
+/-- A constant for the inequality `‖f + g‖_{L^{p,q}} ≤ C * (‖f‖_{L^{p,q}} + ‖g‖_{L^{p,q}})`.
+It is equal to `1` if `p = 0` or `1 ≤ r ≤ p`, and to `2 ^ (1 / p) * LpAddConst r` otherwise. -/
 noncomputable def LorentzAddConst (p r : ℝ≥0∞) : ℝ≥0∞ :=
   if p = 0 ∨ r ∈ Set.Icc 1 p then 1 else 2 ^ p.toReal⁻¹ * LpAddConst r
 
@@ -316,7 +296,7 @@ theorem LorentzAddConst_lt_top : LorentzAddConst p q < ∞ := by
 lemma eLorentzNorm_add_le' [SigmaFinite μ] [ContinuousAdd ε] :
     eLorentzNorm (f + g) p q μ
       ≤ LorentzAddConst p q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
-  unfold LorentzAddConst
+  rw [LorentzAddConst]
   split_ifs with h
   · rw [one_mul]
     rcases h with p_zero | hr
@@ -329,10 +309,11 @@ lemma eLorentzNorm_add_le' [SigmaFinite μ] [ContinuousAdd ε] :
   · apply eLorentzNorm_add_le_two_rpow_mul
 
 lemma eLorentzNorm_add_lt_top [SigmaFinite μ] [ContinuousAdd ε] (hf : MemLorentz f p q μ)
-  (hg : MemLorentz g p q μ) :
+    (hg : MemLorentz g p q μ) :
     eLorentzNorm (f + g) p q μ < ⊤ := by
   calc
-    eLorentzNorm (f + g) p q μ ≤ LorentzAddConst p q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) :=
+    eLorentzNorm (f + g) p q μ ≤
+        LorentzAddConst p q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) :=
       eLorentzNorm_add_le'
     _ < ∞ := by
       apply ENNReal.mul_lt_top LorentzAddConst_lt_top
@@ -345,12 +326,13 @@ lemma MemLorentz.add [SigmaFinite μ] [ContinuousAdd ε] (hf : MemLorentz f p q 
 --currently unused
 open ENNReal in
 theorem eLorentzNorm_add_le_of_disjoint_support [ContinuousAdd ε]
-  (h : Disjoint f.support g.support) (hf : AEStronglyMeasurable f μ)
-  (hg : AEStronglyMeasurable g μ) :
+    (h : Disjoint f.support g.support) (hf : AEStronglyMeasurable f μ)
+    (hg : AEStronglyMeasurable g μ) :
     eLorentzNorm (f + g) p q μ
       ≤ (LpAddConst p) * (LpAddConst q) * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
   simp only [eLorentzNorm, hf, hg, hf.add hg, ↓reduceIte]
-  have : eLpNormEssSup (f + g) μ ≤ LpAddConst p * LpAddConst q * (eLpNormEssSup f μ + eLpNormEssSup g μ) := by
+  have : eLpNormEssSup (f + g) μ ≤
+      LpAddConst p * LpAddConst q * (eLpNormEssSup f μ + eLpNormEssSup g μ) := by
     apply eLpNormEssSup_add_le.trans
     nth_rw 1 [← one_mul (_ + _)]
     gcongr
@@ -362,7 +344,7 @@ theorem eLorentzNorm_add_le_of_disjoint_support [ContinuousAdd ε]
   · exact this
   · rw [← mul_add, ← mul_assoc, mul_comm _ ⊤, mul_assoc]
     gcongr
-  · unfold eLorentzNorm'
+  · simp only [eLorentzNorm']
     rw [← mul_add, ← mul_assoc, mul_comm (LpAddConst _ * _), mul_assoc]
     gcongr
     rw [mul_comm (LpAddConst _), mul_assoc, mul_add,

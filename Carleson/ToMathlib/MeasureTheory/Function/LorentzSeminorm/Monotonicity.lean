@@ -56,8 +56,7 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
       rw [r₁_top, top_le_iff] at r₁_le_r₂
       rw [r₁_top, r₁_le_r₂]
     --Now the only interesting case
-    have measurable_mul_distribution_rpow : Measurable fun (t : ℝ≥0) ↦ ↑t * distribution f (↑t) μ ^ p⁻¹.toReal := by measurability
-    unfold eLorentzNorm' at hf
+    rw [eLorentzNorm'] at hf
     rw [ENNReal.mul_lt_top_iff] at hf
     rcases hf with ⟨_, norm_lt_top⟩ | p_zero | norm_zero
     · wlog r₂_top : r₂ = ⊤ generalizing r₂
@@ -65,7 +64,7 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
                           (volume.withDensity fun t ↦ (↑t)⁻¹) := by
           rw [memLp_iff]
           have := this le_top rfl
-          unfold eLorentzNorm' at this
+          rw [eLorentzNorm'] at this
           rw [ENNReal.mul_lt_top_iff] at this
           rcases this with ⟨_, norm_lt_top⟩ | p_zero | norm_zero
           · exact norm_lt_top
@@ -77,8 +76,7 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
             · exact h₁ p_top
           · rw [norm_zero]
             exact ENNReal.zero_lt_top
-        unfold eLorentzNorm'
-        rw [ENNReal.mul_lt_top_iff]
+        rw [eLorentzNorm', ENNReal.mul_lt_top_iff]
         left
         use ENNReal.rpow_lt_top_of_nonneg (by simp) h₁
         exact memLp_of_memLp_le_of_memLp_ge r₁_pos ⟨r₁_le_r₂, le_top⟩ norm_lt_top memLp_top
@@ -94,7 +92,7 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
       have norm_lt_top' := ENNReal.mul_lt_top norm_lt_top this
       exists _, norm_lt_top'
       intro s
-      rw [← ENNReal.div_le_iff_le_mul (by left; positivity) (by left; exact this.ne)] --TODO: improve this
+      rw [← ENNReal.div_le_iff_le_mul (by left; positivity) (by left; exact this.ne)]
       calc _
         _ = distribution f (↑s) μ ^ p.toReal⁻¹ * (↑s / r₁ ^ r₁.toReal⁻¹) := by
           rw [mul_comm, mul_div_assoc]
@@ -102,23 +100,28 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
           rw [ENNReal.div_rpow_of_nonneg,
               ENNReal.rpow_rpow_inv (ENNReal.toReal_ne_zero.mpr ⟨r₁_pos.ne', r₁_top⟩)]
           simp only [inv_nonneg, ENNReal.toReal_nonneg]
-        _ = (distribution f (↑s) μ ^ (p.toReal⁻¹ * r₁.toReal)) ^ r₁.toReal⁻¹ * (s ^ r₁.toReal / r₁) ^ r₁.toReal⁻¹ := by
+        _ = (distribution f (↑s) μ ^ (p.toReal⁻¹ * r₁.toReal)) ^ r₁.toReal⁻¹
+              * (s ^ r₁.toReal / r₁) ^ r₁.toReal⁻¹ := by
           congr 1
-          · rw [ENNReal.rpow_mul, ENNReal.rpow_rpow_inv (ENNReal.toReal_ne_zero.mpr ⟨r₁_pos.ne', r₁_top⟩)]
+          rw [ENNReal.rpow_mul,
+            ENNReal.rpow_rpow_inv (ENNReal.toReal_ne_zero.mpr ⟨r₁_pos.ne', r₁_top⟩)]
         _ = (distribution f (↑s) μ ^ (p.toReal⁻¹ * r₁.toReal)) ^ r₁.toReal⁻¹ *
-              (∫⁻ (x : ℝ) in Set.Ioo 0 s.toReal, ENNReal.ofReal (x ^ (r₁.toReal - 1))) ^ r₁.toReal⁻¹:= by
+              (∫⁻ (x : ℝ) in Set.Ioo 0 s.toReal, ENNReal.ofReal (x ^ (r₁.toReal - 1)))
+                ^ r₁.toReal⁻¹ := by
           congr
-          rw [lintegral_rpow_of_gt NNReal.zero_le_coe (by linarith), ENNReal.ofReal_div_of_pos (by simpa),
+          rw [lintegral_rpow_of_gt NNReal.zero_le_coe (by linarith),
+              ENNReal.ofReal_div_of_pos (by simpa),
               ← ENNReal.ofReal_rpow_of_nonneg NNReal.zero_le_coe (by linarith)]
           ring_nf
           rw [ENNReal.ofReal_toReal r₁_top, ENNReal.ofReal, Real.toNNReal_coe]
         _ = (∫⁻ (x : ℝ) in Set.Ioo 0 s.toReal, (↑x.toNNReal)⁻¹ *
-              (↑x.toNNReal ^ r₁.toReal * distribution f s μ ^ (p.toReal⁻¹ * r₁.toReal))) ^ r₁.toReal⁻¹ := by
+              (↑x.toNNReal ^ r₁.toReal * distribution f s μ ^ (p.toReal⁻¹ * r₁.toReal)))
+                ^ r₁.toReal⁻¹ := by
           rw [← ENNReal.mul_rpow_of_nonneg, ← lintegral_const_mul]
           · congr 1
             apply setLIntegral_congr_fun measurableSet_Ioo
             intro x hx
-            simp only
+            dsimp only
             rw [mul_comm, ← mul_assoc]
             congr 1
             rw [← ENNReal.ofReal_rpow_of_pos hx.1, ← ENNReal.rpow_neg_one,
@@ -132,14 +135,16 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
           rw [ENNReal.mul_rpow_of_nonneg, ENNReal.rpow_mul]
           exact ENNReal.toReal_nonneg
         _ ≤ (∫⁻ (x : ℝ) in Set.Ioo 0 s.toReal, (↑x.toNNReal)⁻¹ *
-              (↑x.toNNReal * distribution f (↑x.toNNReal) μ ^ p.toReal⁻¹) ^ r₁.toReal) ^ r₁.toReal⁻¹ := by
+              (↑x.toNNReal * distribution f (↑x.toNNReal) μ ^ p.toReal⁻¹) ^ r₁.toReal)
+                ^ r₁.toReal⁻¹ := by
           apply ENNReal.rpow_le_rpow _ (by simp only [inv_nonneg, ENNReal.toReal_nonneg])
           apply setLIntegral_mono' measurableSet_Ioo
           intro t ht
           gcongr
           exact Real.toNNReal_le_iff_le_coe.mpr ht.2.le
-        _ ≤ (∫⁻ (x : ℝ) in Set.Ioi 0, (↑x.toNNReal)⁻¹ * (↑x.toNNReal * distribution f (↑x.toNNReal) μ ^ p.toReal⁻¹) ^ r₁.toReal) ^
-            r₁.toReal⁻¹ := by
+        _ ≤ (∫⁻ (x : ℝ) in Set.Ioi 0, (↑x.toNNReal)⁻¹ *
+              (↑x.toNNReal * distribution f (↑x.toNNReal) μ ^ p.toReal⁻¹) ^ r₁.toReal)
+                ^ r₁.toReal⁻¹ := by
           gcongr
           exact Set.Ioo_subset_Ioi_self
     · exfalso
@@ -147,12 +152,10 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε]
       rcases p_zero with ⟨p_zero, _⟩ | ⟨p_top, _⟩
       · exact h₀ p_zero
       · exact h₁ p_top
-    · unfold eLorentzNorm'
-      rw [ENNReal.mul_lt_top_iff]
+    · rw [eLorentzNorm', ENNReal.mul_lt_top_iff]
       right; right
       rw [eLpNorm_eq_zero_iff r₁_pos.ne'] at norm_zero
       rwa [eLpNorm_eq_zero_iff (r₁_pos.trans_le r₁_le_r₂).ne']
-
 
 section ESeminormedAddMonoid
 
@@ -161,8 +164,7 @@ variable {ε : Type*} [TopologicalSpace ε] [ESeminormedAddMonoid ε]
 lemma MemLorentz.memLp {f : α → ε} (hf : MemLorentz f p q μ) (h : q ∈ Set.Ioc 0 p) :
     MemLp f p μ := by
   rw [← memLorentz_iff_memLp]
-  apply MemLorentz.mono_exponent_right h.1 h.2 hf
-
+  exact hf.mono_exponent_right h.1 h.2
 
 end ESeminormedAddMonoid
 

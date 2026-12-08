@@ -103,7 +103,7 @@ lemma wnorm_mono_enorm_ae [TopologicalSpace ε] {ε' : Type*} [TopologicalSpace 
 
 theorem wnorm_indicator_const {ε} [TopologicalSpace ε] [ESeminormedAddMonoid ε] {a : ε}
     {s : Set α} (hs : MeasurableSet s) (h₀ : p ≠ 0) (h₁ : p ≠ ⊤) :
-    wnorm (s.indicator (Function.const α a)) p μ = μ s ^ p.toReal⁻¹ * ‖a‖ₑ := by
+    wnorm (s.indicator fun _ ↦ a) p μ = ‖a‖ₑ * μ s ^ p.toReal⁻¹ := by
   rw [← eLorentzNorm_eq_wnorm, eLorentzNorm_indicator_const_exponent_top_right hs h₀ h₁]
 
 lemma wnorm_iSup_of_monotone {α : Type*} [MeasurableSpace α] {p : ℝ≥0∞} (hp : p ≠ 0)
