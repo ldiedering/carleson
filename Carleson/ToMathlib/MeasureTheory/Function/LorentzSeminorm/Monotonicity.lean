@@ -11,6 +11,9 @@ see `eLorentzNorm_le_eLorentzNorm_of_exponent_le_right`. In particular `L^{p,r�
 (`MemLorentz.mono_exponent_right`), `L^{p,q} ⊆ L^p` for `q ≤ p` (`MemLorentz.memLp`) and
 `‖f‖_{L^{p,∞}} ≤ ‖f‖_{L^p}` (`eLorentzNorm_exponent_top_right_le_eLpNorm`).
 
+On finite measure spaces, we also show `L^{p₂,q₂} ⊆ L^{p₁,q₁}` for `p₁ < p₂` and `q₂ ≠ 0`
+(`MemLorentz.mono_exponent`).
+
 ## Proof sketch
 
 Write `φ(t) = d_f(t) ^ (1 / p)` (an antitone function), `g(t) = t * φ(t)` and `ν = dt / t`, so that
@@ -267,5 +270,116 @@ lemma MemLorentz.memLp {f : α → ε} (hf : MemLorentz f p q μ) (h : q ∈ Set
   exact hf.mono_exponent_right h.1 h.2
 
 end ContinuousENorm
+
+section FiniteMeasure
+
+variable [TopologicalSpace ε] [IsFiniteMeasure μ]
+
+/-- On a finite measure space, a weak-type bound `t * d_f(t) ^ (1 / p₂) ≤ C` implies that `f` is in
+`L^{p₁,q}` for all `p₁ < p₂` and `0 < q < ∞`. -/
+lemma memLorentz_of_mul_distribution_rpow_le {f : α → ε} (hf : AEStronglyMeasurable f μ)
+    {p₁ p₂ C : ℝ≥0∞} (p₁_ne_zero : p₁ ≠ 0) (hp : p₁ < p₂) (p₂_ne_top : p₂ ≠ ∞)
+    (q_ne_zero : q ≠ 0) (q_ne_top : q ≠ ∞) (C_ne_top : C ≠ ∞)
+    (hC : ∀ t : ℝ≥0, t * distribution f t μ ^ p₂.toReal⁻¹ ≤ C) :
+    MemLorentz f p₁ q μ := by
+  have p₁_ne_top : p₁ ≠ ∞ := hp.ne_top
+  set P₁ := p₁.toReal
+  set P₂ := p₂.toReal
+  set Q := q.toReal
+  have hP₁ : 0 < P₁ := ENNReal.toReal_pos p₁_ne_zero p₁_ne_top
+  have hP₁₂ : P₁ < P₂ := ENNReal.toReal_strict_mono p₂_ne_top hp
+  have hP₂ : 0 < P₂ := hP₁.trans hP₁₂
+  have hQ : 0 < Q := ENNReal.toReal_pos q_ne_zero q_ne_top
+  rw [memLorentz_iff, eLorentzNorm_eq_lintegral_distribution hf p₁_ne_zero p₁_ne_top q_ne_zero
+    q_ne_top]
+  refine ENNReal.rpow_lt_top_of_nonneg (by positivity) (ENNReal.mul_ne_top p₁_ne_top ?_)
+  rw [lintegral_nnreal_eq_lintegral_Ioi_ofReal
+      (f := fun e ↦ e ^ (Q - 1) * distribution f e μ ^ (Q / P₁)),
+    ← Set.Ioc_union_Ioi_eq_Ioi zero_le_one,
+    lintegral_union measurableSet_Ioi Set.Ioc_disjoint_Ioi_same]
+  refine ENNReal.add_ne_top.2 ⟨?_, ?_⟩
+  · -- on `(0, 1]`, use `d_f ≤ μ univ`
+    have hM : μ Set.univ ^ (Q / P₁) ≠ ∞ :=
+      ENNReal.rpow_ne_top_of_nonneg (by positivity) (measure_ne_top μ _)
+    refine ne_top_of_le_ne_top (b := ∫⁻ x in Set.Ioc 0 1,
+      μ Set.univ ^ (Q / P₁) * ENNReal.ofReal (x ^ (Q - 1))) ?_ ?_
+    · rw [lintegral_const_mul' _ _ hM, ← setLIntegral_congr Ioo_ae_eq_Ioc,
+        lintegral_rpow_of_gt zero_le_one (by linarith)]
+      exact ENNReal.mul_ne_top hM ENNReal.ofReal_ne_top
+    refine setLIntegral_mono' measurableSet_Ioc fun x hx ↦ ?_
+    rw [ENNReal.ofReal_rpow_of_pos hx.1, mul_comm]
+    gcongr
+    exact measure_mono (Set.subset_univ _)
+  · -- on `(1, ∞)`, use `d_f(t) ≤ (C / t) ^ p₂`
+    set a := P₂ * (Q / P₁)
+    have hσ : Q - 1 - a < -1 := by
+      have : Q < a := by
+        simp only [a]
+        rw [mul_div_assoc', lt_div_iff₀ hP₁]
+        nlinarith
+      linarith
+    have hK : C ^ a ≠ ∞ := ENNReal.rpow_ne_top_of_nonneg (by positivity) C_ne_top
+    refine ne_top_of_le_ne_top (b := ∫⁻ x in Set.Ioi 1, C ^ a * ENNReal.ofReal (x ^ (Q - 1 - a)))
+      ?_ ?_
+    · rw [lintegral_const_mul' _ _ hK]
+      exact ENNReal.mul_ne_top hK (integrableOn_Ioi_rpow_of_lt hσ one_pos).lintegral_lt_top.ne
+    refine setLIntegral_mono' measurableSet_Ioi fun x (hx : 1 < x) ↦ ?_
+    have hx0 : 0 < x := zero_lt_one.trans hx
+    have hX0 : ENNReal.ofReal x ≠ 0 := by simpa using hx0
+    have hd : distribution f (ENNReal.ofReal x) μ ≤ (C / ENNReal.ofReal x) ^ P₂ := by
+      rw [← ENNReal.rpow_inv_rpow hP₂.ne' (distribution f _ μ)]
+      refine ENNReal.rpow_le_rpow ?_ hP₂.le
+      rw [ENNReal.le_div_iff_mul_le (.inl hX0) (.inl ENNReal.ofReal_ne_top), mul_comm]
+      exact hC x.toNNReal
+    calc ENNReal.ofReal x ^ (Q - 1) * distribution f (ENNReal.ofReal x) μ ^ (Q / P₁)
+      _ ≤ ENNReal.ofReal x ^ (Q - 1) * ((C / ENNReal.ofReal x) ^ P₂) ^ (Q / P₁) := by
+        gcongr
+      _ = C ^ a * ENNReal.ofReal (x ^ (Q - 1 - a)) := by
+        rw [← ENNReal.rpow_mul, ENNReal.div_rpow_of_nonneg _ _ (by positivity), div_eq_mul_inv,
+          ← ENNReal.rpow_neg, ← ENNReal.ofReal_rpow_of_pos hx0, mul_left_comm,
+          ← ENNReal.rpow_add _ _ hX0 ENNReal.ofReal_ne_top, ← sub_eq_add_neg]
+
+/-- **Inclusion of Lorentz spaces on finite measure spaces**: for `p₁ < p₂` and `q₂ ≠ 0`,
+`L^{p₂,q₂} ⊆ L^{p₁,q₁}` for every `q₁`. -/
+theorem MemLorentz.mono_exponent {f : α → ε} {p₁ p₂ q₁ q₂ : ℝ≥0∞} (hp : p₁ < p₂)
+    (q₂_ne_zero : q₂ ≠ 0) (hf : MemLorentz f p₂ q₂ μ) :
+    MemLorentz f p₁ q₁ μ := by
+  have hm := hf.aestronglyMeasurable
+  rcases eq_or_ne p₁ 0 with rfl | p₁_ne_zero
+  · simp [hm]
+  rcases eq_or_ne q₁ 0 with rfl | q₁_ne_zero
+  · simp [hm]
+  have hf' : MemLorentz f p₂ ∞ μ := hf.mono_exponent_right (pos_iff_ne_zero.mpr q₂_ne_zero) le_top
+  -- a weak-type bound for some finite exponent `P > p₁`
+  obtain ⟨P, hp₁P, P_ne_top, C, C_ne_top, hC⟩ : ∃ P, p₁ < P ∧ P ≠ ∞ ∧ ∃ C, C ≠ ∞ ∧
+      ∀ t : ℝ≥0, t * distribution f t μ ^ P.toReal⁻¹ ≤ C := by
+    by_cases p₂_top : p₂ = ∞
+    · -- `f` is essentially bounded
+      have hK : eLpNormEssSup f μ ≠ ∞ := by
+        have := hf'.eLorentzNorm_lt_top
+        rwa [p₂_top, eLorentzNorm_exponent_top_top hm, lt_top_iff_ne_top] at this
+      refine ⟨p₁ + 1, ENNReal.lt_add_right hp.ne_top one_ne_zero,
+        ENNReal.add_ne_top.2 ⟨hp.ne_top, ENNReal.one_ne_top⟩,
+        eLpNormEssSup f μ * μ Set.univ ^ (p₁ + 1).toReal⁻¹,
+        ENNReal.mul_ne_top hK (ENNReal.rpow_ne_top_of_nonneg (by positivity) (measure_ne_top _ _)),
+        fun t ↦ ?_⟩
+      by_cases ht : (t : ℝ≥0∞) < eLpNormEssSup f μ
+      · gcongr
+        exact measure_mono (Set.subset_univ _)
+      · have : distribution f t μ = 0 := le_antisymm ((distribution_mono_right (not_lt.mp ht)).trans
+          distribution_eLpNormEssSup.le) zero_le
+        rw [this, ENNReal.zero_rpow_of_pos (inv_pos.mpr (ENNReal.toReal_pos (by simp)
+          (ENNReal.add_ne_top.2 ⟨hp.ne_top, ENNReal.one_ne_top⟩))), mul_zero]
+        exact zero_le
+    · exact ⟨p₂, hp, p₂_top, _, hf'.eLorentzNorm_ne_top,
+        mul_distribution_rpow_le_eLorentzNorm_exponent_top_right hm (hp.trans_le' zero_le).ne'
+          p₂_top⟩
+  rcases eq_or_ne q₁ ∞ with rfl | q₁_ne_top
+  · exact (memLorentz_of_mul_distribution_rpow_le hm p₁_ne_zero hp₁P P_ne_top one_ne_zero
+      ENNReal.one_ne_top C_ne_top hC).mono_exponent_right one_pos le_top
+  exact memLorentz_of_mul_distribution_rpow_le hm p₁_ne_zero hp₁P P_ne_top q₁_ne_zero q₁_ne_top
+    C_ne_top hC
+
+end FiniteMeasure
 
 end MeasureTheory
