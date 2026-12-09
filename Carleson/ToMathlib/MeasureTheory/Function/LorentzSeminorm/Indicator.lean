@@ -96,7 +96,6 @@ lemma eLorentzNorm_indicator_eq_eLorentzNorm_restrict {f : α → ε} (hs : Null
     eLorentzNorm (s.indicator f) p q μ = eLorentzNorm f p q (μ.restrict s) := by
   refine eLorentzNorm_congr_distribution (aestronglyMeasurable_indicator_iff₀ hs) fun t ↦ ?_
   rw [distribution_indicator_eq, distribution, Measure.restrict_apply₀' hs, Set.inter_comm]
-  rfl
 
 lemma eLorentzNorm_indicator_le (f : α → ε) (hs : NullMeasurableSet s μ) :
     eLorentzNorm (s.indicator f) p q μ ≤ eLorentzNorm f p q μ := by

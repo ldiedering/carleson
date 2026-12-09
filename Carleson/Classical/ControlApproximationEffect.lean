@@ -167,7 +167,7 @@ lemma control_approximation_effect {δ ε : ℝ≥0} (δpos : 0 < δ)
     distribution (fun x ↦ ⨆ N, ‖S_ N g x‖ₑ) δ (volume.restrict (Set.Ioc 0 (2 * π))) ≤ ε := by
   calc _
     _ ≤ distribution (operatorBound g) δ (volume.restrict (Set.Ioc 0 (2 * π))) := by
-      apply distribution_mono_left
+      apply distribution_mono_enorm_ae
       rw [ae_restrict_iff' (measurableSet_Ioc)]
       filter_upwards with x hx
       simp only [enorm_eq_self, iSup_le_iff]
@@ -183,7 +183,8 @@ lemma control_approximation_effect {δ ε : ℝ≥0} (δpos : 0 < δ)
       apply distribution_add_le
     _ ≤ ε + 0 := by
       gcongr
-      · rw [← distribution_mul (by left; exact ENNReal.ofReal_ne_top) (by left; simp [Real.pi_pos])]
+      · rw [distribution_div_const (by left; exact ENNReal.ofReal_ne_top)
+          (by left; simp [Real.pi_pos])]
         calc _
           _ ≤ distribution (T g) (ENNReal.ofReal (2 * π) * (↑δ / 2) / 2) (volume.restrict (Set.Ioc 0 (2 * π)))
                 + distribution (T (conj ∘ g)) (ENNReal.ofReal (2 * π) * (↑δ / 2) / 2) (volume.restrict (Set.Ioc 0 (2 * π))) := by
@@ -216,7 +217,7 @@ lemma control_approximation_effect {δ ε : ℝ≥0} (δpos : 0 < δ)
               apply distribution_carlesonOperatorReal_le (by positivity) hp conj_g_periodic
               exact conj_g_bound.trans C_control_approximation_effect_le
           _ = ε := by simp
-      · rw [← distribution_mul (by simp) (by simp)]
+      · rw [distribution_div_const (by simp) (by simp)]
         simp only [nonpos_iff_eq_zero]
         rw [distribution_const, Set.indicator_of_notMem]
         simp only [enorm_eq_self, Set.mem_Iio, not_lt]

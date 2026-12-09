@@ -2,7 +2,7 @@ module
 
 public import Carleson.ToMathlib.ENorm
 public import Carleson.ToMathlib.MeasureTheory.OuterMeasure.AE
-public import Mathlib.Analysis.Normed.Operator.NNNorm
+public import Mathlib.Analysis.Normed.Operator.Bilinear
 public import Mathlib.MeasureTheory.Function.LpSeminorm.ChebyshevMarkov
 
 /-!
@@ -14,7 +14,6 @@ weak `L^p` spaces, Lorentz spaces and real interpolation.
 
 ## Main definitions
 
-* `MeasureTheory.superlevelSet f t`: the set `{x | t < ‖f x‖ₑ}`.
 * `MeasureTheory.distribution f t μ`: the distribution function `μ {x | t < ‖f x‖ₑ}`.
 
 ## References
@@ -37,30 +36,22 @@ open NNReal ENNReal MeasureTheory Set Filter Topology Function
 
 namespace MeasureTheory
 
-variable {α β ε ε' : Type*} {m : MeasurableSpace α} {mβ : MeasurableSpace β} {μ ν : Measure α}
+variable {α β ε ε' ε₁ ε₂ : Type*} {m : MeasurableSpace α} {mβ : MeasurableSpace β} {μ ν : Measure α}
   {p t s : ℝ≥0∞}
 
 section ENorm
 
-variable [ENorm ε] [ENorm ε'] {f g g₁ g₂ : α → ε}
+variable [ENorm ε] [ENorm ε'] [ENorm ε₁] [ENorm ε₂] {f g : α → ε} {g₁ : α → ε₁} {g₂ : α → ε₂}
 
-/-- The superlevel set of a function `f`. -/
-def superlevelSet (f : α → ε) (t : ℝ≥0∞) : Set α := {x | t < ‖f x‖ₑ}
-
-lemma superlevelSet_antitone : Antitone (superlevelSet f) :=
+/-- The superlevel sets `{x | t < ‖f x‖ₑ}` decrease as `t` increases. -/
+lemma antitone_setOf_lt_enorm : Antitone fun t : ℝ≥0∞ ↦ {x | t < ‖f x‖ₑ} :=
   fun _ _ h _ hx ↦ h.trans_lt hx
-
-lemma superlevelSet_const {a : ε} :
-    superlevelSet (fun _ : α ↦ a) t = if t < ‖a‖ₑ then univ else ∅ := by
-  split_ifs with ht <;> simp [superlevelSet, ht]
 
 /-! ### The distribution function `d_f` -/
 
 /-- The distribution function `t ↦ μ {x | t < ‖f x‖ₑ}` of a function `f`. -/
 def distribution (f : α → ε) (t : ℝ≥0∞) (μ : Measure α) : ℝ≥0∞ :=
   μ {x | t < ‖f x‖ₑ}
-
-lemma distribution_eq_measure_superlevelSet : distribution f t μ = μ (superlevelSet f t) := rfl
 
 @[simp]
 lemma distribution_top (f : α → ε) (μ : Measure α) : distribution f ∞ μ = 0 := by
@@ -70,36 +61,49 @@ lemma distribution_top (f : α → ε) (μ : Measure α) : distribution f ∞ μ
 lemma distribution_mono_right (h : t ≤ s) : distribution f s μ ≤ distribution f t μ :=
   measure_mono fun _ a ↦ lt_of_le_of_lt h a
 
-lemma distribution_mono_right' : Antitone (fun t ↦ distribution f t μ) :=
+lemma antitone_distribution : Antitone (fun t ↦ distribution f t μ) :=
   fun _ _ h ↦ distribution_mono_right h
 
-lemma distribution_congr_ae (h : ∀ᵐ x ∂μ, f x = g x) :
+lemma distribution_congr_ae (h : f =ᵐ[μ] g) :
     distribution f t μ = distribution g t μ := by
   apply measure_congr
   filter_upwards [h] with y hy
   rw [hy]
 
 @[fun_prop]
-lemma distribution_measurable₀ : Measurable (fun t ↦ distribution f t μ) :=
-  Antitone.measurable (distribution_mono_right' (f := f) (μ := μ))
+lemma measurable_distribution : Measurable (fun t ↦ distribution f t μ) :=
+  antitone_distribution.measurable
 
 @[fun_prop]
-lemma distribution_measurable {g : β → ℝ≥0∞} (hg : Measurable g) :
+lemma _root_.Measurable.distribution {g : β → ℝ≥0∞} (hg : Measurable g) :
     Measurable (fun y : β ↦ distribution f (g y) μ) := by
   fun_prop
+
+/-- If (almost) every point where `‖f‖ₑ` exceeds `t` is a point where `‖g₁‖ₑ` exceeds `t₁` or
+`‖g₂‖ₑ` exceeds `t₂`, then the distribution function of `f` at `t` is bounded by the sum of those of
+`g₁` at `t₁` and `g₂` at `t₂`. -/
+lemma distribution_le_add_of_ae {t₁ t₂ : ℝ≥0∞}
+    (h : ∀ᵐ x ∂μ, t < ‖f x‖ₑ → t₁ < ‖g₁ x‖ₑ ∨ t₂ < ‖g₂ x‖ₑ) :
+    distribution f t μ ≤ distribution g₁ t₁ μ + distribution g₂ t₂ μ := by
+  refine (measure_mono_ae' (measure_mono_null ?_ (ae_iff.mp h))).trans
+    (measure_union_le {x | t₁ < ‖g₁ x‖ₑ} {x | t₂ < ‖g₂ x‖ₑ})
+  exact fun _ hx h' ↦ hx.2 (h' hx.1)
 
 lemma distribution_add_le_of_enorm {A : ℝ≥0∞}
     (h : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ A * (‖g₁ x‖ₑ + ‖g₂ x‖ₑ)) :
     distribution f (A * (t + s)) μ ≤ distribution g₁ t μ + distribution g₂ s μ := by
-  have h₁ : μ ({x | A * (t + s) < ‖f x‖ₑ} \
-      ({x | t < ‖g₁ x‖ₑ} ∪ {x | s < ‖g₂ x‖ₑ})) = 0 := by
-    apply measure_mono_null ?_ h
-    intro x
-    simpa using fun h₁ h₂ h₃ ↦ lt_of_le_of_lt (by gcongr) h₁
-  calc
-    distribution f (A * (t + s)) μ
-      ≤ μ ({x | t < ‖g₁ x‖ₑ} ∪ {x | s < ‖g₂ x‖ₑ}) := measure_mono_ae' h₁
-    _ ≤ μ {x | t < ‖g₁ x‖ₑ} + μ {x | s < ‖g₂ x‖ₑ} := measure_union_le _ _
+  refine distribution_le_add_of_ae (h.mono fun x hx hfx ↦ ?_)
+  by_contra! h'
+  obtain ⟨h₁, h₂⟩ := h'
+  exact hfx.not_ge (hx.trans (by gcongr))
+
+lemma distribution_mul_le_of_enorm {A : ℝ≥0∞}
+    (h : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ A * ‖g₁ x‖ₑ * ‖g₂ x‖ₑ) :
+    distribution f (A * t * s) μ ≤ distribution g₁ t μ + distribution g₂ s μ := by
+  refine distribution_le_add_of_ae (h.mono fun x hx hfx ↦ ?_)
+  by_contra! h'
+  obtain ⟨h₁, h₂⟩ := h'
+  exact hfx.not_ge (hx.trans (by gcongr))
 
 lemma approx_above_superset (t₀ : ℝ≥0∞) :
     ⋃ n, (fun n : ℕ ↦ {x | t₀ + (↑n)⁻¹ < ‖f x‖ₑ}) n = {x | t₀ < ‖f x‖ₑ} := by
@@ -195,7 +199,7 @@ lemma distribution_pow {R : Type*} [SeminormedRing R] [NormOneClass R] [NormMulC
   · rw [mem_ofPred_eq, enorm_pow (f x) n]; exact ENNReal.pow_right_strictMono hn hx
 
 @[gcongr only]
-lemma distribution_mono_left {g : α → ε'} (h : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ ‖g x‖ₑ) :
+lemma distribution_mono_enorm_ae {g : α → ε'} (h : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ ‖g x‖ₑ) :
     distribution f t μ ≤ distribution g t μ := by
   have h₀ : {x | t < ‖f x‖ₑ} \ {x | t < ‖g x‖ₑ} ⊆ {x | ¬‖f x‖ₑ ≤ ‖g x‖ₑ} := fun x ↦ by
     simp_rw [Set.mem_sdiff, mem_ofPred_eq, not_lt, not_le, and_imp]
@@ -206,16 +210,32 @@ lemma distribution_mono_left {g : α → ε'} (h : ∀ᵐ x ∂μ, ‖f x‖ₑ 
     _ = μ ({x | t < ‖f x‖ₑ} ∩ {x | t < ‖g x‖ₑ}) := by rw [measure_mono_null h₀ h, add_zero]
     _ ≤ _ := by apply measure_mono; simp
 
+lemma distribution_mono_enorm {g : α → ε'} (h : ∀ x, ‖f x‖ₑ ≤ ‖g x‖ₑ) :
+    distribution f t μ ≤ distribution g t μ :=
+  distribution_mono_enorm_ae (ae_of_all _ h)
+
 @[gcongr only]
 lemma distribution_mono {g : α → ε'} (h₁ : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ ‖g x‖ₑ) (h₂ : t ≤ s) :
     distribution f s μ ≤ distribution g t μ :=
-  (distribution_mono_left h₁).trans (distribution_mono_right h₂)
+  (distribution_mono_enorm_ae h₁).trans (distribution_mono_right h₂)
+
+lemma distribution_eq_zero_iff : distribution f t μ = 0 ↔ eLpNormEssSup f μ ≤ t := by
+  rw [distribution, eLpNormEssSup]
+  rw [← compl_compl {x | t < ‖f x‖ₑ}, ← mem_ae_iff, compl_def]
+  simp only [mem_ofPred_eq, not_lt]
+  constructor
+  · intro h
+    apply essSup_le_of_ae_le _
+    filter_upwards [h] using by simp
+  · rw [essSup]
+    intro h
+    filter_upwards [ENNReal.eventually_le_limsup ..] with x hx using hx.trans h
 
 lemma distribution_eLpNormEssSup : distribution f (eLpNormEssSup f μ) μ = 0 :=
   meas_essSup_lt
 
 -- TODO: make this an iff?
-lemma distribution_eq_zero_of_ae_zero_enorm (h : enorm ∘ f =ᵐ[μ] 0) :
+lemma distribution_zero_of_ae_enorm_zero (h : ∀ᵐ x ∂μ, ‖f x‖ₑ = 0) :
     distribution f t μ = 0 := by
   rw [distribution, ← nonpos_iff_eq_zero]
   calc _
@@ -231,18 +251,6 @@ lemma distribution_eq_zero_of_ae_zero_enorm (h : enorm ∘ f =ᵐ[μ] 0) :
     _ = 0 := by
       exact ae_iff.mp h
 
-lemma distribution_eq_zero_iff : distribution f t μ = 0 ↔ eLpNormEssSup f μ ≤ t := by
-  rw [distribution, eLpNormEssSup]
-  rw [← compl_compl {x | t < ‖f x‖ₑ}, ← mem_ae_iff, compl_def]
-  simp only [mem_ofPred_eq, not_lt]
-  constructor
-  · intro h
-    apply essSup_le_of_ae_le _
-    filter_upwards [h] using by simp
-  · rw [essSup]
-    intro h
-    filter_upwards [ENNReal.eventually_le_limsup ..] with x hx using hx.trans h
-
 lemma support_distribution :
     (fun t ↦ distribution f t μ).support = Iio (eLpNormEssSup f μ) := by
   ext t
@@ -252,13 +260,22 @@ lemma distribution_const {a : ε} :
     distribution (fun _ : α ↦ a) t μ = (Iio ‖a‖ₑ).indicator (fun _ ↦ μ univ) t := by
   by_cases ht : t < ‖a‖ₑ <;> simp [distribution, ht]
 
-lemma distribution_eq_distribution_prod {ν : Measure β} [IsProbabilityMeasure ν] :
-    distribution f t μ = distribution (fun x : α × β ↦ f x.1) t (μ.prod ν) := by
+lemma distribution_comp_fst {ν : Measure β} [SFinite ν] :
+    distribution (fun x : α × β ↦ f x.1) t (μ.prod ν) = distribution f t μ * ν univ := by
   have : {x : α × β | t < ‖f x.1‖ₑ} = {x | t < ‖f x‖ₑ} ×ˢ Set.univ := by
     ext ⟨x, y⟩
     rw [Set.mem_prod]
     simp
-  rw [distribution, distribution, this, Measure.prod_prod, measure_univ, mul_one]
+  rw [distribution, distribution, this, Measure.prod_prod]
+
+/-- If `‖g‖ₑ = c * ‖f‖ₑ`, then the distribution function of `g` at `t` is that of `f` at `t / c`. -/
+lemma distribution_eq_of_enorm_eq_mul {g : α → ε'} {c : ℝ≥0∞} (h : c ≠ 0 ∨ t ≠ 0)
+    (h' : c ≠ ∞ ∨ t ≠ ∞) (hfg : ∀ x, ‖g x‖ₑ = c * ‖f x‖ₑ) :
+    distribution g t μ = distribution f (t / c) μ := by
+  simp only [distribution, hfg]
+  congr with x
+  rw [mul_comm]
+  exact (ENNReal.div_lt_iff h h').symm
 
 /-! ### Operations on the measure -/
 
@@ -297,13 +314,13 @@ section ContinuousENorm
 variable [TopologicalSpace ε] [ContinuousENorm ε] {f : α → ε}
 
 @[measurability]
-lemma nullMeasurableSet_superlevelSet (hf : AEStronglyMeasurable f μ) :
-    NullMeasurableSet (superlevelSet f t) μ :=
+lemma nullMeasurableSet_lt_enorm (hf : AEStronglyMeasurable f μ) :
+    NullMeasurableSet {x | t < ‖f x‖ₑ} μ :=
   nullMeasurableSet_lt aemeasurable_const hf.enorm
 
 @[measurability]
-lemma measurableSet_superlevelSet [MeasurableSpace ε] [OpensMeasurableSpace ε]
-    (hf : Measurable f) : MeasurableSet (superlevelSet f t) :=
+lemma measurableSet_lt_enorm [MeasurableSpace ε] [OpensMeasurableSpace ε]
+    (hf : Measurable f) : MeasurableSet {x | t < ‖f x‖ₑ} :=
   measurableSet_lt measurable_const hf.enorm
 
 lemma distribution_map {g : β → ε} {f : α → β} (hg : AEStronglyMeasurable g (Measure.map f μ))
@@ -328,25 +345,25 @@ lemma distribution_le_mul_pow_eLpNorm_enorm (hp_ne_zero : p ≠ 0) (hp_ne_top : 
 
 /-- A function in `L^p` for `0 < p < ∞` has finite distribution function at every `t > 0`,
 by the Chebyshev–Markov inequality. -/
-lemma distribution_lt_top (hf : MemLp f p μ) (p_pos : 0 < p) (p_ne_top : p ≠ ∞)
-    {t : ℝ≥0} (ht : 0 < t) :
-    distribution f t μ < ∞ := calc
-  _ ≤ μ {x | (t : ℝ≥0∞) ≤ ‖f x‖ₑ} := measure_mono fun _ ↦ le_of_lt (α := ℝ≥0∞)
-  _ ≤ (t : ℝ≥0∞)⁻¹ ^ p.toReal * eLpNorm f p μ ^ p.toReal :=
-    meas_ge_le_mul_pow_eLpNorm_enorm μ p_pos.ne' p_ne_top (by simpa using ht.ne') (by simp)
-  _ < ∞ := by finiteness
-
-lemma distribution_le [MeasurableSpace ε] [OpensMeasurableSpace ε] (ht : t ≠ 0)
-    (hf : AEMeasurable f μ) :
-    distribution f t μ ≤ t⁻¹ * (∫⁻ y, ‖f y‖ₑ ∂μ) := by
-  by_cases ht_top : t = ⊤
+lemma MemLp.distribution_lt_top (hf : MemLp f p μ) (hp_ne_zero : p ≠ 0) (hp_ne_top : p ≠ ∞)
+    (ht : t ≠ 0) : distribution f t μ < ∞ := by
+  by_cases ht_top : t = ∞
   · simp [ht_top]
-  apply (mul_le_iff_le_inv ht ht_top).mp
-  simp_rw [distribution, ← setLIntegral_one, ← lintegral_const_mul' _ _ ht_top, mul_one]
-  refine le_trans (lintegral_mono_ae ?_) (setLIntegral_le_lintegral _ _)
-  apply ae_restrict_mem₀ _ |>.mono
-  · grind
-  · exact hf.enorm.nullMeasurableSet_preimage measurableSet_Ioi
+  exact (measure_mono fun _ ↦ le_of_lt (α := ℝ≥0∞)).trans_lt
+    (hf.meas_ge_lt_top'_enorm hp_ne_zero hp_ne_top ht (by simp [ht_top]))
+
+/-- **Markov's inequality** for the distribution function. -/
+lemma mul_distribution_le_lintegral [MeasurableSpace ε] [OpensMeasurableSpace ε]
+    (hf : AEMeasurable f μ) (t : ℝ≥0∞) : t * distribution f t μ ≤ ∫⁻ x, ‖f x‖ₑ ∂μ :=
+  (mul_le_mul_right (measure_mono fun _ ↦ le_of_lt (α := ℝ≥0∞)) t).trans
+    (mul_meas_ge_le_lintegral₀ hf.enorm t)
+
+lemma distribution_le_lintegral_div [MeasurableSpace ε] [OpensMeasurableSpace ε]
+    (hf : AEMeasurable f μ) (ht : t ≠ 0) : distribution f t μ ≤ (∫⁻ x, ‖f x‖ₑ ∂μ) / t := by
+  by_cases ht_top : t = ∞
+  · simp [ht_top]
+  rw [ENNReal.le_div_iff_mul_le (.inl ht) (.inl ht_top), mul_comm]
+  exact mul_distribution_le_lintegral hf t
 
 end ContinuousENorm
 
@@ -355,25 +372,22 @@ section ESeminormedAddMonoid
 variable [TopologicalSpace ε] [ESeminormedAddMonoid ε] {f g : α → ε}
 
 lemma distribution_add_le :
-    distribution (f + g) (t + s) μ ≤ distribution f t μ + distribution g s μ :=
-  calc
-    _ ≤ μ ({x | t < ‖f x‖ₑ} ∪ {x | s < ‖g x‖ₑ}) := by
-      refine measure_mono fun x h ↦ ?_
-      simp only [mem_union, mem_ofPred_eq, Pi.add_apply] at h ⊢
-      contrapose! h
-      exact (enorm_add_le _ _).trans (add_le_add h.1 h.2)
-    _ ≤ _ := measure_union_le _ _
+    distribution (f + g) (t + s) μ ≤ distribution f t μ + distribution g s μ := by
+  refine distribution_le_add_of_ae (ae_of_all _ fun x hx ↦ ?_)
+  by_contra! h'
+  obtain ⟨h₁, h₂⟩ := h'
+  exact hx.not_ge ((enorm_add_le _ _).trans (add_le_add h₁ h₂))
 
 lemma distribution_eq_zero_of_ae_zero (h : f =ᵐ[μ] 0) : distribution f t μ = 0 := by
-  apply distribution_eq_zero_of_ae_zero_enorm
+  apply distribution_zero_of_ae_enorm_zero
   filter_upwards [h] with x hx using (by simp [hx])
 
 @[simp] lemma distribution_zero : distribution (0 : α → ε) t μ = 0 :=
   distribution_eq_zero_of_ae_zero ae_eq_rfl
 
 lemma distribution_indicator_eq {s : Set α} :
-    distribution (s.indicator f) t μ = μ (s ∩ superlevelSet f t) := by
-  rw [distribution, superlevelSet]
+    distribution (s.indicator f) t μ = μ (s ∩ {x | t < ‖f x‖ₑ}) := by
+  rw [distribution]
   congr 1 with x
   by_cases hx : x ∈ s <;> simp [hx]
 
@@ -385,34 +399,35 @@ lemma distribution_indicator_le_measure {s : Set α} :
 
 lemma distribution_indicator_const {s : Set α} {a : ε} :
     distribution (s.indicator fun _ ↦ a) t μ = (Iio ‖a‖ₑ).indicator (fun _ ↦ μ s) t := by
-  rw [distribution_indicator_eq, superlevelSet_const]
+  rw [distribution_indicator_eq]
   by_cases ht : t < ‖a‖ₑ <;> simp [ht]
 
-lemma distribution_indicator_superlevelSet :
-    distribution ((superlevelSet f t).indicator f) s μ
+lemma distribution_indicator_setOf_lt_enorm :
+    distribution ({x | t < ‖f x‖ₑ}.indicator f) s μ
       = min (distribution f t μ) (distribution f s μ) := by
   rw [distribution_indicator_eq]
   by_cases h : t ≤ s
-  · rw [inter_eq_right.mpr (superlevelSet_antitone h), min_eq_right (distribution_mono_right h)]
+  · rw [inter_eq_right.mpr (antitone_setOf_lt_enorm h), min_eq_right (distribution_mono_right h)]
     rfl
   · push Not at h
-    rw [inter_eq_left.mpr (superlevelSet_antitone h.le), min_eq_left (distribution_mono_right h.le)]
+    rw [inter_eq_left.mpr (antitone_setOf_lt_enorm h.le),
+      min_eq_left (distribution_mono_right h.le)]
     rfl
 
-lemma distribution_indicator_superlevelSet_compl (hf : AEStronglyMeasurable f μ)
+lemma distribution_indicator_compl_setOf_lt_enorm (hf : AEStronglyMeasurable f μ)
     (ht : distribution f t μ ≠ ∞) :
-    distribution ((superlevelSet f t)ᶜ.indicator f) s μ
+    distribution ({x | t < ‖f x‖ₑ}ᶜ.indicator f) s μ
       = distribution f s μ - distribution f t μ := by
   rw [distribution_indicator_eq]
   by_cases h : t ≤ s
   · rw [tsub_eq_zero_of_le (distribution_mono_right h), ← measure_empty (μ := μ)]
-    rw [← sdiff_eq_compl_inter, sdiff_eq_empty.mpr (superlevelSet_antitone h)]
+    rw [← sdiff_eq_compl_inter, sdiff_eq_empty.mpr (antitone_setOf_lt_enorm h)]
   · push Not at h
     rw [← sdiff_eq_compl_inter,
-      measure_sdiff (superlevelSet_antitone h.le) (nullMeasurableSet_superlevelSet hf) ht]
+      measure_sdiff (antitone_setOf_lt_enorm h.le) (nullMeasurableSet_lt_enorm hf) ht]
     rfl
 
-lemma distribution_add (h : Disjoint (Function.support f) (Function.support g))
+lemma distribution_add_of_disjoint_support (h : Disjoint (Function.support f) (Function.support g))
     (hg : AEStronglyMeasurable g μ) :
     distribution (f + g) t μ = distribution f t μ + distribution g t μ := by
   simp only [distribution]
@@ -448,68 +463,36 @@ section ENormedAddMonoid
 
 variable [TopologicalSpace ε] [ENormedAddMonoid ε] {f : α → ε}
 
-lemma superlevelSet_zero_eq_support : superlevelSet f 0 = f.support := by
+lemma setOf_enorm_pos_eq_support : {x | 0 < ‖f x‖ₑ} = f.support := by
   ext x
-  simp [superlevelSet, pos_iff_ne_zero]
+  simp [pos_iff_ne_zero]
 
 lemma distribution_zero_eq_measure_support : distribution f 0 μ = μ f.support := by
-  rw [distribution_eq_measure_superlevelSet, superlevelSet_zero_eq_support]
+  rw [distribution, setOf_enorm_pos_eq_support]
 
 end ENormedAddMonoid
+
+section SMul
+
+variable {𝕜 : Type*} [ENorm ε] [ENorm 𝕜] [SMul 𝕜 ε] [ENormSMulClass 𝕜 ε] {f : α → ε}
+
+/-- Scaling a function by `c` rescales the argument of its distribution function by `‖c‖ₑ`. -/
+lemma distribution_const_smul {c : 𝕜} (h : ‖c‖ₑ ≠ 0 ∨ t ≠ 0) (h' : ‖c‖ₑ ≠ ∞ ∨ t ≠ ∞) :
+    distribution (c • f) t μ = distribution f (t / ‖c‖ₑ) μ :=
+  distribution_eq_of_enorm_eq_mul h h' fun x ↦ enorm_smul c (f x)
+
+end SMul
 
 section ENNReal
 
 variable {f : α → ℝ≥0∞}
 
-lemma distribution_const_smul {a : ℝ≥0∞} (h : a ≠ 0 ∨ t ≠ 0) (h' : a ≠ ⊤ ∨ t ≠ ⊤) :
-    distribution (a • f) t μ = distribution f (t / a) μ := by
-  simp only [distribution]
-  congr with x
-  simp only [Pi.smul_apply, smul_eq_mul, enorm_eq_self]
-  rw [mul_comm]
-  apply (ENNReal.div_lt_iff h h').symm
-
-lemma distribution_mul {a : ℝ≥0∞} (h : a ≠ ⊤ ∨ t ≠ 0) (h' : a ≠ 0 ∨ t ≠ ⊤) :
-    distribution f (a * t) μ = distribution (fun x ↦ f x / a) t μ := by
-  have : a * t = t / (a⁻¹) := by
-    rw [ENNReal.div_eq_inv_mul, inv_inv]
-  rw [this, ← distribution_const_smul (by simpa) (by simpa)]
-  congr with x
-  simp [ENNReal.div_eq_inv_mul]
+lemma distribution_div_const {a : ℝ≥0∞} (h : a ≠ ⊤ ∨ t ≠ 0) (h' : a ≠ 0 ∨ t ≠ ⊤) :
+    distribution (fun x ↦ f x / a) t μ = distribution f (a * t) μ := by
+  rw [distribution_eq_of_enorm_eq_mul (f := f) (c := a⁻¹) (by simpa) (by simpa)
+    fun x ↦ by simp [ENNReal.div_eq_inv_mul], ENNReal.div_eq_inv_mul, inv_inv]
 
 end ENNReal
-
-section SMul
-
-variable [ENorm ε] [SMul ℝ≥0 ε] [ENormSMulClass ℝ≥0 ε]
-
--- TODO: this lemma and its primed version could be unified using a `NormedSemifield` typeclass
--- (which includes NNReal and normed fields like ℝ and ℂ), i.e. assuming 𝕜 is a normed semifield.
--- Investigate if this is worthwhile when upstreaming this to mathlib.
-lemma distribution_smul_left {f : α → ε} {c : ℝ≥0} (hc : c ≠ 0) :
-    distribution (c • f) t μ = distribution f (t / ‖c‖ₑ) μ := by
-  have h₀ : ‖c‖ₑ ≠ 0 := by
-    have : ‖c‖ₑ = ‖(c : ℝ≥0∞)‖ₑ := rfl
-    rw [this, enorm_ne_zero]
-    exact ENNReal.coe_ne_zero.mpr hc
-  simp only [distribution]
-  congr with x
-  simp only [Pi.smul_apply]
-  rw [← @ENNReal.mul_lt_mul_iff_left (t / ‖c‖ₑ) _ (‖c‖ₑ) h₀ coe_ne_top,
-    enorm_smul _, ENNReal.div_mul_cancel h₀ coe_ne_top, mul_comm]
-
-variable {𝕜 E : Type*} [NormedField 𝕜] [NormedAddCommGroup E] [SMul 𝕜 E] [NormSMulClass 𝕜 E]
-
-lemma distribution_smul_left' {f : α → E} {c : 𝕜} (hc : c ≠ 0) :
-    distribution (c • f) t μ = distribution f (t / ‖c‖ₑ) μ := by
-  have h₀ : ‖c‖ₑ ≠ 0 := enorm_ne_zero.mpr hc
-  simp only [distribution]
-  congr with x
-  simp only [Pi.smul_apply]
-  rw [← @ENNReal.mul_lt_mul_iff_left (t / ‖c‖ₑ) _ (‖c‖ₑ) h₀ coe_ne_top,
-    enorm_smul _, mul_comm, ENNReal.div_mul_cancel h₀ coe_ne_top]
-
-end SMul
 
 section NormedGroup
 
@@ -520,20 +503,8 @@ variable {𝕜 E₁ E₂ E₃ : Type*} [NontriviallyNormedField 𝕜]
 lemma _root_.ContinuousLinearMap.distribution_le {f : α → E₁} {g : α → E₂}
     (L : E₁ →L[𝕜] E₂ →L[𝕜] E₃) :
     distribution (fun x ↦ L (f x) (g x)) (‖L‖ₑ * t * s) μ ≤
-    distribution f t μ + distribution g s μ := by
-  have h₀ : {x | ‖L‖ₑ * t * s < ‖(fun x ↦ (L (f x)) (g x)) x‖ₑ} ⊆
-      {x | t < ‖f x‖ₑ} ∪ {x | s < ‖g x‖ₑ} := fun z hz ↦ by
-    simp only [mem_union, mem_ofPred_eq] at hz ⊢
-    contrapose! hz
-    calc
-      ‖(L (f z)) (g z)‖ₑ ≤ ‖L‖ₑ * ‖f z‖ₑ * ‖g z‖ₑ := by calc
-          _ ≤ ‖L (f z)‖ₑ * ‖g z‖ₑ := ContinuousLinearMap.le_opENorm (L (f z)) (g z)
-          _ ≤ ‖L‖ₑ * ‖f z‖ₑ * ‖g z‖ₑ :=
-            mul_le_mul' (ContinuousLinearMap.le_opENorm L (f z)) (by rfl)
-      _ ≤ _ := mul_le_mul' (mul_le_mul_right hz.1 ‖L‖ₑ) hz.2
-  calc
-    _ ≤ μ ({x | t < ‖f x‖ₑ} ∪ {x | s < ‖g x‖ₑ}) := measure_mono h₀
-    _ ≤ _ := measure_union_le _ _
+    distribution f t μ + distribution g s μ :=
+  distribution_mul_le_of_enorm (ae_of_all _ fun x ↦ L.le_opENorm₂ (f x) (g x))
 
 end NormedGroup
 

@@ -256,7 +256,7 @@ lemma eLorentzNorm'_zero_of_ae_enorm_zero {f : α → ε} (p_ne_zero : p ≠ 0) 
     (h : ∀ᵐ x ∂μ, ‖f x‖ₑ = 0) :
     eLorentzNorm' f p q μ = 0 := by
   have hp : 0 < p.toReal⁻¹ := inv_pos.mpr (ENNReal.toReal_pos p_ne_zero p_ne_top)
-  simp [eLorentzNorm', distribution_eq_zero_of_ae_zero_enorm (f := f) h,
+  simp [eLorentzNorm', distribution_zero_of_ae_enorm_zero (f := f) h,
     ENNReal.zero_rpow_of_pos hp]
 
 section ESeminormedAddMonoid

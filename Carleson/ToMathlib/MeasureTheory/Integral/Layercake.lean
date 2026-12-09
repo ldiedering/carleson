@@ -424,7 +424,7 @@ theorem lintegral_comp_eq_lintegral_distribution_mul (μ : Measure α)
         _ = ∫⁻ (t : ℝ≥0∞), distribution (⇑f + ⇑F) t μ * g t := by
           congr with t
           congr
-          rw [distribution_add disjoint (by fun_prop)]
+          rw [distribution_add_of_disjoint_support disjoint (by fun_prop)]
   · intro fs hfs h
     have {ω : α} : ∫⁻ (t : ℝ≥0∞) in Iio ((fun x ↦ ⨆ n, (fs n) x) ω), g t =
         ⨆ n, ∫⁻ (t : ℝ≥0∞) in Iio ((fs n) ω), g t := by
