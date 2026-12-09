@@ -105,88 +105,42 @@ lemma distribution_mul_le_of_enorm {A : ℝ≥0∞}
   obtain ⟨h₁, h₂⟩ := h'
   exact hfx.not_ge (hx.trans (by gcongr))
 
-lemma approx_above_superset (t₀ : ℝ≥0∞) :
-    ⋃ n, (fun n : ℕ ↦ {x | t₀ + (↑n)⁻¹ < ‖f x‖ₑ}) n = {x | t₀ < ‖f x‖ₑ} := by
+/-! ### Right-continuity -/
+
+lemma iUnion_setOf_add_inv_lt_enorm (t : ℝ≥0∞) :
+    ⋃ n : ℕ, {x | t + (n : ℝ≥0∞)⁻¹ < ‖f x‖ₑ} = {x | t < ‖f x‖ₑ} := by
   ext y
   constructor <;> intro h
-  · obtain ⟨n, wn⟩ := exists_exists_eq_and.mp h
-    calc
-      t₀ ≤ t₀ + (↑n)⁻¹ := le_self_add
-      _  < ‖f y‖ₑ      := wn
-  · have h₁ : Iio (‖f y‖ₑ - t₀) ∈ 𝓝 0 := Iio_mem_nhds (tsub_pos_of_lt h)
-    have h₂ := ENNReal.tendsto_inv_nat_nhds_zero h₁
-    simp only [mem_map, mem_atTop_sets, mem_preimage, mem_Iio] at h₂
-    rcases h₂ with ⟨n, wn⟩
-    simpa using ⟨n, lt_tsub_iff_left.mp (wn n (Nat.le_refl n))⟩
+  · obtain ⟨n, wn⟩ := mem_iUnion.mp h
+    exact (le_self_add : t ≤ t + (n : ℝ≥0∞)⁻¹).trans_lt wn
+  · obtain ⟨n, hn⟩ := ENNReal.exists_inv_nat_lt (tsub_pos_of_lt h).ne'
+    exact mem_iUnion.mpr ⟨n, lt_tsub_iff_left.mp hn⟩
 
-lemma tendsto_measure_iUnion_distribution (t₀ : ℝ≥0∞) :
-    Filter.Tendsto (⇑μ ∘ (fun n : ℕ ↦ {x | t₀ + (↑n)⁻¹ < ‖f x‖ₑ}))
-      Filter.atTop (nhds (μ ({x | t₀ < ‖f x‖ₑ}))) := by
-  rw [← approx_above_superset]
-  refine tendsto_measure_iUnion_atTop fun a b h x h₁ ↦ ?_
-  calc
-    _ ≤ t₀ + (↑a)⁻¹ := by gcongr
-    _ < _ := h₁
+lemma distribution_eq_iSup_add_inv (t : ℝ≥0∞) :
+    distribution f t μ = ⨆ n : ℕ, distribution f (t + (n : ℝ≥0∞)⁻¹) μ := by
+  rw [distribution, ← iUnion_setOf_add_inv_lt_enorm t]
+  exact (Antitone.comp antitone_setOf_lt_enorm fun _ _ h ↦ by gcongr).measure_iUnion
 
--- TODO: better lemma name!
-lemma select_neighborhood_distribution (t₀ : ℝ≥0∞) (l : ℝ≥0∞)
-    (hu : l < distribution f t₀ μ) :
-    ∃ n : ℕ, l < distribution f (t₀ + (↑n)⁻¹) μ := by
-  have h := (tendsto_measure_iUnion_distribution t₀) (Ioi_mem_nhds hu)
-  simp only [mem_map, mem_atTop_sets, mem_preimage, comp_apply, mem_Ioi] at h
-  rcases h with ⟨n, wn⟩
-  exact ⟨n, wn n (Nat.le_refl n)⟩
+lemma tendsto_distribution_add_inv (t : ℝ≥0∞) :
+    Tendsto (fun n : ℕ ↦ distribution f (t + (n : ℝ≥0∞)⁻¹) μ) atTop
+      (𝓝 (distribution f t μ)) := by
+  rw [distribution_eq_iSup_add_inv t]
+  exact tendsto_atTop_iSup fun _ _ h ↦ distribution_mono_right (by gcongr)
 
-lemma continuousWithinAt_distribution (t₀ : ℝ≥0∞) :
-    ContinuousWithinAt (distribution f · μ) (Ioi t₀) t₀ := by
-  rcases (eq_top_or_lt_top t₀) with rfl | t₀nottop
-  · exact continuousWithinAt_of_notMem_closure (by simp)
-  · rcases (eq_top_or_lt_top (distribution f t₀ μ)) with db_top | db_not_top
-    -- Case: distribution f t₀ μ = ⊤
-    · simp only [ContinuousWithinAt, db_top, ENNReal.tendsto_nhds_top_iff_nnreal]
-      intro b
-      have h₀ : ∃ n : ℕ, ↑b < distribution f (t₀ + (↑n)⁻¹) μ :=
-        select_neighborhood_distribution _ _ (db_top ▸ coe_lt_top)
-      rcases h₀ with ⟨n, wn⟩
-      refine mem_inf_iff_superset.mpr ⟨Iio (t₀ + (↑n)⁻¹), ?_, ?_⟩
-      · exact Iio_mem_nhds (lt_add_right t₀nottop.ne_top (ENNReal.inv_ne_zero.mpr (by finiteness)))
-      · exact ⟨Ioi t₀, by simp, fun z h₁ ↦ wn.trans_le (distribution_mono_right (le_of_lt h₁.1))⟩
-    -- Case: distribution f t₀ μ < ⊤
-    · refine (ENNReal.tendsto_nhds db_not_top.ne_top).mpr fun ε ε_gt_0 ↦ ?_
-      refine mem_inf_iff_superset.mpr ?_
-      rcases eq_zero_or_pos (distribution f t₀ μ) with db_zero | db_not_zero
-      -- Case: distribution f t₀ μ = 0
-      · use Ico 0 (t₀ + 1)
-        constructor
-        · refine IsOpen.mem_nhds isOpen_Ico_zero ?_
-          simp [lt_add_right t₀nottop.ne_top one_ne_zero]
-        · use Ioi t₀
-          refine ⟨by simp, fun z hz ↦ ?_⟩
-          rw [db_zero]
-          simp only [zero_le, tsub_eq_zero_of_le, zero_add]
-          have h₂ : distribution f z μ ≤ distribution f t₀ μ :=
-            distribution_mono_right (le_of_lt hz.2)
-          rw [db_zero] at h₂
-          change distribution f z μ ∈ Icc 0 ε
-          rw [nonpos_iff_eq_zero.mp h₂]
-          exact ⟨zero_le, zero_le⟩
-      -- Case: 0 < distribution f t₀ μ
-      · obtain ⟨n, wn⟩ :=
-          select_neighborhood_distribution t₀ _
-            (ENNReal.sub_lt_self db_not_top.ne_top db_not_zero.ne' ε_gt_0.ne')
-        use Iio (t₀ + (↑n)⁻¹)
-        constructor
-        · exact Iio_mem_nhds
-            (lt_add_right t₀nottop.ne_top (ENNReal.inv_ne_zero.mpr (by finiteness)))
-        · refine ⟨Ioi t₀, by simp, fun z h ↦ ⟨?_, ?_⟩⟩
-          · calc
-              distribution f t₀ μ - ε
-                ≤ distribution f (t₀ + (↑n)⁻¹) μ := le_of_lt wn
-              _ ≤ distribution f z μ             := distribution_mono_right (le_of_lt h.1)
-          · calc
-              distribution f z μ
-                ≤ distribution f t₀ μ := distribution_mono_right (le_of_lt h.2)
-              _ ≤ distribution f t₀ μ + ε := le_self_add
+lemma distribution_eq_iSup_gt (t : ℝ≥0∞) : distribution f t μ = ⨆ s > t, distribution f s μ := by
+  refine le_antisymm ?_ (iSup₂_le fun s hs ↦ distribution_mono_right hs.le)
+  rcases eq_or_ne t ∞ with rfl | ht
+  · simp
+  rw [distribution_eq_iSup_add_inv t]
+  exact iSup_le fun n ↦ le_iSup₂_of_le (t + (n : ℝ≥0∞)⁻¹) (ENNReal.lt_add_right ht (by simp)) le_rfl
+
+/-- The distribution function is right-continuous. -/
+lemma continuousWithinAt_distribution (t : ℝ≥0∞) :
+    ContinuousWithinAt (distribution f · μ) (Ioi t) t := by
+  rw [ContinuousWithinAt]
+  convert antitone_distribution.tendsto_nhdsGT t using 2
+  rw [sSup_image]
+  exact distribution_eq_iSup_gt t
 
 -- TODO: investigate generalising this to enorm classes
 -- This requires adding enorm versions of NormOneClass and NormMulClass
@@ -236,20 +190,8 @@ lemma distribution_eLpNormEssSup : distribution f (eLpNormEssSup f μ) μ = 0 :=
 
 -- TODO: make this an iff?
 lemma distribution_zero_of_ae_enorm_zero (h : ∀ᵐ x ∂μ, ‖f x‖ₑ = 0) :
-    distribution f t μ = 0 := by
-  rw [distribution, ← nonpos_iff_eq_zero]
-  calc _
-    _ ≤ μ {x | 0 < ‖f x‖ₑ} := by
-      apply measure_mono
-      intro x hx
-      simp only [Set.mem_ofPred_eq] at hx
-      exact pos_of_gt hx
-    _ = μ {x | ‖f x‖ₑ ≠ 0} := by
-      congr
-      ext x
-      apply bot_lt_iff_ne_bot
-    _ = 0 := by
-      exact ae_iff.mp h
+    distribution f t μ = 0 :=
+  measure_mono_null (fun x (hx : t < ‖f x‖ₑ) ↦ (pos_of_gt hx).ne') (ae_iff.mp h)
 
 lemma support_distribution :
     (fun t ↦ distribution f t μ).support = Iio (eLpNormEssSup f μ) := by
@@ -427,35 +369,25 @@ lemma distribution_indicator_compl_setOf_lt_enorm (hf : AEStronglyMeasurable f �
       measure_sdiff (antitone_setOf_lt_enorm h.le) (nullMeasurableSet_lt_enorm hf) ht]
     rfl
 
-lemma distribution_add_of_disjoint_support (h : Disjoint (Function.support f) (Function.support g))
+lemma setOf_lt_enorm_subset_support : {x | t < ‖f x‖ₑ} ⊆ f.support := fun x hx hfx ↦ by
+  simp [hfx] at hx
+
+lemma setOf_lt_enorm_add_of_disjoint_support (h : Disjoint f.support g.support) :
+    {x | t < ‖(f + g) x‖ₑ} = {x | t < ‖f x‖ₑ} ∪ {x | t < ‖g x‖ₑ} := by
+  ext x
+  simp only [Pi.add_apply, mem_ofPred_eq, mem_union]
+  by_cases hxf : x ∈ support f
+  · have := disjoint_left.mp h hxf
+    simp_all
+  · simp_all
+
+lemma distribution_add_of_disjoint_support (h : Disjoint f.support g.support)
     (hg : AEStronglyMeasurable g μ) :
     distribution (f + g) t μ = distribution f t μ + distribution g t μ := by
-  simp only [distribution]
-  rw [← measure_union₀]
-  · congr 1
-    ext x
-    simp only [Pi.add_apply, mem_ofPred_eq, mem_union]
-    by_cases hxf : x ∈ support f
-    · have := disjoint_left.mp h hxf
-      simp_all
-    · simp_all
-  · apply nullMeasurableSet_lt aemeasurable_const hg.enorm
-  · apply Disjoint.aedisjoint
-    apply disjoint_of_subset _ _ h
-    · intro x
-      simp only [mem_ofPred_eq, mem_support, ne_eq]
-      intro h'
-      have := LT.lt.ne_bot h'
-      rw [ENNReal.bot_eq_zero] at this
-      contrapose this
-      rw [this, enorm_zero]
-    · intro x
-      simp only [mem_ofPred_eq, mem_support, ne_eq]
-      intro h'
-      have := LT.lt.ne_bot h'
-      rw [ENNReal.bot_eq_zero] at this
-      contrapose this
-      rw [this, enorm_zero]
+  rw [distribution, setOf_lt_enorm_add_of_disjoint_support h,
+    measure_union₀ (nullMeasurableSet_lt_enorm hg)
+      (h.mono setOf_lt_enorm_subset_support setOf_lt_enorm_subset_support).aedisjoint]
+  rfl
 
 end ESeminormedAddMonoid
 
