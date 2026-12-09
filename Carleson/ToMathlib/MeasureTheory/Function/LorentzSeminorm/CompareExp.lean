@@ -250,6 +250,26 @@ theorem MemLorentz.ae_ne_top [TopologicalSpace ε] {f : α → ε} (hf : MemLore
   have h0 : μ A ^ p.toReal⁻¹ = 0 := le_antisymm (ge_of_tendsto' hlim hle) zero_le
   simpa [ENNReal.rpow_eq_zero_iff, hp, hp.not_gt] using h0
 
+/-- For `0 < p < ∞` and `q ≠ 0`, the distribution function of a function in `L^{p,q}` is finite
+at every `t ≠ 0`. -/
+theorem MemLorentz.distribution_lt_top [TopologicalSpace ε] {f : α → ε}
+    (hf : MemLorentz f p q μ) (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ∞) (q_ne_zero : q ≠ 0)
+    {t : ℝ≥0∞} (ht : t ≠ 0) :
+    distribution f t μ < ∞ := by
+  rcases eq_or_ne t ∞ with rfl | ht_top
+  · simp [distribution_top]
+  have hf' : eLorentzNorm f p ∞ μ < ∞ :=
+    hf.mono_exponent_right (pos_iff_ne_zero.mpr q_ne_zero) le_top
+  have h := mul_distribution_rpow_le_eLorentzNorm_exponent_top_right hf.aestronglyMeasurable
+    p_ne_zero p_ne_top t.toNNReal
+  rw [ENNReal.coe_toNNReal ht_top] at h
+  rw [lt_top_iff_ne_top]
+  intro hd
+  have hp : 0 < p.toReal⁻¹ := inv_pos.mpr (ENNReal.toReal_pos p_ne_zero p_ne_top)
+  have := h.trans_lt hf'
+  rw [hd, ENNReal.top_rpow_of_pos hp, ENNReal.mul_top ht] at this
+  exact lt_irrefl _ this
+
 section ContinuousENorm
 
 variable {ε : Type*} [TopologicalSpace ε] [ContinuousENorm ε]

@@ -685,6 +685,20 @@ theorem MemLorentz.restrict (s : Set α) {f : α → ε} (hf : MemLorentz f p q 
     MemLorentz f p q (μ.restrict s) :=
   hf.mono_measure Measure.restrict_le_self
 
+/-- Restricting the measure to a set outside of which `‖f‖ₑ` vanishes does not change the Lorentz
+seminorm. -/
+theorem eLorentzNorm_restrict_eq_of_enorm_support_subset {s : Set α} {f : α → ε}
+    (hf : AEStronglyMeasurable f μ) (hsf : ∀ x, ‖f x‖ₑ ≠ 0 → x ∈ s) :
+    eLorentzNorm f p q (μ.restrict s) = eLorentzNorm f p q μ :=
+  eLorentzNorm_congr_distribution ⟨fun _ ↦ hf, fun _ ↦ hf.restrict⟩ fun t ↦
+    Measure.restrict_eq_self _ fun x (hx : t < ‖f x‖ₑ) ↦ hsf x (pos_of_gt hx).ne'
+
+theorem eLorentzNorm_restrict_eq_of_support_subset {ε : Type*} [TopologicalSpace ε]
+    [ENormedAddMonoid ε] {s : Set α} {f : α → ε} (hf : AEStronglyMeasurable f μ)
+    (hsf : f.support ⊆ s) :
+    eLorentzNorm f p q (μ.restrict s) = eLorentzNorm f p q μ :=
+  eLorentzNorm_restrict_eq_of_enorm_support_subset hf fun _ hx ↦ hsf (enorm_ne_zero.mp hx)
+
 theorem eLorentzNorm_le_add_measure_right (f : α → ε) (μ ν : Measure α) :
     eLorentzNorm f p q μ ≤ eLorentzNorm f p q (μ + ν) :=
   eLorentzNorm_mono_measure f <| Measure.le_add_right <| le_refl _

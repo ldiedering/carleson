@@ -1,5 +1,6 @@
 module
 
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.CompareExp
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Rearrangement
 public import Mathlib.MeasureTheory.Function.LpSeminorm.CompareExp
 public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.TriangleInequality
@@ -199,7 +200,10 @@ lemma eLorentzNorm'_eq_lintegral_lorentzHelper_mul (p_ne_zero : p ≠ 0) (p_ne_t
   simp
 
 open ENNReal in
-theorem eLorentzNorm_add_le [SigmaFinite μ] [ContinuousAdd ε] (one_le_q : 1 ≤ q) (q_le_p : q ≤ p) :
+/-- The triangle inequality for the Lorentz seminorm, for `1 ≤ q ≤ p` and a σ-finite measure.
+See `eLorentzNorm_add_le` for the general version. -/
+private theorem eLorentzNorm_add_le_of_sigmaFinite [SigmaFinite μ] [ContinuousAdd ε]
+    (one_le_q : 1 ≤ q) (q_le_p : q ≤ p) :
     eLorentzNorm (f + g) p q μ ≤ eLorentzNorm f p q μ + eLorentzNorm g p q μ := by
   by_cases hf : AEStronglyMeasurable f μ; swap
   · simp [eLorentzNorm_of_not_aestronglyMeasurable hf]
@@ -269,6 +273,78 @@ theorem eLorentzNorm_add_le [SigmaFinite μ] [ContinuousAdd ε] (one_le_q : 1 �
         ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_zero p_top,
         ← eLorentzNorm'_eq_eLpNorm_rearrangement' p_zero p_top]
 
+/-- The triangle inequality for strongly measurable functions of finite Lorentz seminorm, for
+`p < ∞`. The set where `f` or `g` is nonzero is σ-finite, since the distribution functions of `f`
+and `g` are finite on `(0, ∞)`. Restricting `μ` to this set does not change the seminorms, which
+reduces the inequality to the σ-finite case. -/
+private theorem eLorentzNorm_add_le_of_stronglyMeasurable [ContinuousAdd ε] (one_le_q : 1 ≤ q)
+    (q_le_p : q ≤ p) (p_ne_top : p ≠ ∞) (hf : StronglyMeasurable f) (hg : StronglyMeasurable g)
+    (hf' : eLorentzNorm f p q μ ≠ ∞) (hg' : eLorentzNorm g p q μ ≠ ∞) :
+    eLorentzNorm (f + g) p q μ ≤ eLorentzNorm f p q μ + eLorentzNorm g p q μ := by
+  have q_ne_zero : q ≠ 0 := (zero_lt_one.trans_le one_le_q).ne'
+  have p_ne_zero : p ≠ 0 := (zero_lt_one.trans_le (one_le_q.trans q_le_p)).ne'
+  have hn (n : ℕ) : ((n : ℝ≥0∞))⁻¹ ≠ 0 := ENNReal.inv_ne_zero.mpr (ENNReal.natCast_ne_top n)
+  set S : ℕ → Set α := fun n ↦ {x | (n : ℝ≥0∞)⁻¹ < ‖f x‖ₑ} ∪ {x | (n : ℝ≥0∞)⁻¹ < ‖g x‖ₑ}
+  have hSm (n : ℕ) : MeasurableSet (S n) :=
+    (hf.enorm measurableSet_Ioi).union (hg.enorm measurableSet_Ioi)
+  have hSfin (n : ℕ) : μ (S n) < ∞ :=
+    (measure_union_le _ _).trans_lt <| ENNReal.add_lt_top.2
+      ⟨MemLorentz.distribution_lt_top hf'.lt_top p_ne_zero p_ne_top q_ne_zero (hn n),
+        MemLorentz.distribution_lt_top hg'.lt_top p_ne_zero p_ne_top q_ne_zero (hn n)⟩
+  set T := ⋃ n, S n
+  have hT : MeasurableSet T := MeasurableSet.iUnion hSm
+  have hmemT (x : α) (hx : ‖f x‖ₑ ≠ 0 ∨ ‖g x‖ₑ ≠ 0) : x ∈ T := by
+    rcases hx with hx | hx
+    · obtain ⟨n, hn⟩ := ENNReal.exists_inv_nat_lt hx
+      exact Set.mem_iUnion.2 ⟨n, Or.inl hn⟩
+    · obtain ⟨n, hn⟩ := ENNReal.exists_inv_nat_lt hx
+      exact Set.mem_iUnion.2 ⟨n, Or.inr hn⟩
+  have : SigmaFinite (μ.restrict T) := by
+    refine Measure.sigmaFinite_of_countable (S := insert Tᶜ (Set.range S))
+      ((Set.countable_range S).insert _) ?_ ?_
+    · rintro s (rfl | ⟨n, rfl⟩)
+      · rw [Measure.restrict_apply hT.compl, Set.compl_inter_self, measure_empty]
+        exact ENNReal.zero_lt_top
+      · exact (Measure.restrict_apply_le _ _).trans_lt (hSfin n)
+    · rw [Set.sUnion_insert, Set.sUnion_range, Set.compl_union_self]
+  have hfg : AEStronglyMeasurable (f + g) μ :=
+    hf.aestronglyMeasurable.add hg.aestronglyMeasurable
+  rw [← eLorentzNorm_restrict_eq_of_enorm_support_subset hfg fun x hx ↦ hmemT x ?_,
+    ← eLorentzNorm_restrict_eq_of_enorm_support_subset hf.aestronglyMeasurable
+      fun x hx ↦ hmemT x (.inl hx),
+    ← eLorentzNorm_restrict_eq_of_enorm_support_subset hg.aestronglyMeasurable
+      fun x hx ↦ hmemT x (.inr hx)]
+  · exact eLorentzNorm_add_le_of_sigmaFinite one_le_q q_le_p
+  · by_contra h
+    push Not at h
+    exact hx (le_antisymm ((enorm_add_le (f x) (g x)).trans (by simp [h.1, h.2])) zero_le)
+
+/-- The triangle inequality for the Lorentz seminorm, for `1 ≤ q ≤ p`. -/
+theorem eLorentzNorm_add_le [ContinuousAdd ε] (one_le_q : 1 ≤ q) (q_le_p : q ≤ p) :
+    eLorentzNorm (f + g) p q μ ≤ eLorentzNorm f p q μ + eLorentzNorm g p q μ := by
+  by_cases hf : AEStronglyMeasurable f μ; swap
+  · simp [eLorentzNorm_of_not_aestronglyMeasurable hf]
+  by_cases hg : AEStronglyMeasurable g μ; swap
+  · simp [eLorentzNorm_of_not_aestronglyMeasurable hg]
+  rcases eq_or_ne p ∞ with rfl | p_ne_top
+  · -- the case `p = ∞` only involves essential suprema
+    simp only [eLorentzNorm, hf, hg, hf.add hg, ↓reduceIte, ENNReal.top_ne_zero]
+    split_ifs
+    · simp
+    · exact eLpNormEssSup_add_le
+    · rw [← mul_add]
+      gcongr
+      exact eLpNormEssSup_add_le
+  by_cases hf' : eLorentzNorm f p q μ = ∞
+  · simp [hf']
+  by_cases hg' : eLorentzNorm g p q μ = ∞
+  · simp [hg']
+  rw [eLorentzNorm_congr_ae hf.ae_eq_mk] at hf' ⊢
+  rw [eLorentzNorm_congr_ae hg.ae_eq_mk] at hg' ⊢
+  rw [eLorentzNorm_congr_ae (hf.ae_eq_mk.add hg.ae_eq_mk)]
+  exact eLorentzNorm_add_le_of_stronglyMeasurable one_le_q q_le_p p_ne_top
+    hf.stronglyMeasurable_mk hg.stronglyMeasurable_mk hf' hg'
+
 open ENNReal
 
 /-- A constant for the inequality `‖f + g‖_{L^{p,q}} ≤ C * (‖f‖_{L^{p,q}} + ‖g‖_{L^{p,q}})`.
@@ -293,7 +369,7 @@ theorem LorentzAddConst_lt_top : LorentzAddConst p q < ∞ := by
   · apply ENNReal.mul_lt_top _ (LpAddConst_lt_top _)
     exact ENNReal.rpow_lt_top_of_nonneg (by simp) (by norm_num)
 
-lemma eLorentzNorm_add_le' [SigmaFinite μ] [ContinuousAdd ε] :
+lemma eLorentzNorm_add_le' [ContinuousAdd ε] :
     eLorentzNorm (f + g) p q μ
       ≤ LorentzAddConst p q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
   rw [LorentzAddConst]
@@ -308,7 +384,7 @@ lemma eLorentzNorm_add_le' [SigmaFinite μ] [ContinuousAdd ε] :
     exact eLorentzNorm_add_le hr.1 hr.2
   · apply eLorentzNorm_add_le_two_rpow_mul
 
-lemma eLorentzNorm_add_lt_top [SigmaFinite μ] [ContinuousAdd ε] (hf : MemLorentz f p q μ)
+lemma eLorentzNorm_add_lt_top [ContinuousAdd ε] (hf : MemLorentz f p q μ)
     (hg : MemLorentz g p q μ) :
     eLorentzNorm (f + g) p q μ < ⊤ := by
   calc
@@ -319,7 +395,7 @@ lemma eLorentzNorm_add_lt_top [SigmaFinite μ] [ContinuousAdd ε] (hf : MemLoren
       apply ENNReal.mul_lt_top LorentzAddConst_lt_top
       exact ENNReal.add_lt_top.2 ⟨hf, hg⟩
 
-lemma MemLorentz.add [SigmaFinite μ] [ContinuousAdd ε] (hf : MemLorentz f p q μ)
+lemma MemLorentz.add [ContinuousAdd ε] (hf : MemLorentz f p q μ)
     (hg : MemLorentz g p q μ) : MemLorentz (f + g) p q μ :=
   eLorentzNorm_add_lt_top hf hg
 
@@ -362,7 +438,7 @@ theorem eLorentzNorm_add_le_of_disjoint_support [ContinuousAdd ε]
 
 section Sub
 
-variable {E : Type*} [NormedAddCommGroup E] [SigmaFinite μ]
+variable {E : Type*} [NormedAddCommGroup E]
 
 theorem eLorentzNorm_sub_le' (f g : α → E) :
     eLorentzNorm (f - g) p q μ
@@ -384,7 +460,7 @@ end Sub
 section Sum
 
 variable {ε' : Type*} [TopologicalSpace ε'] [ESeminormedAddCommMonoid ε'] [ContinuousAdd ε']
-  [SigmaFinite μ] {ι : Type*}
+  {ι : Type*}
 
 theorem eLorentzNorm_sum_le {f : ι → α → ε'} {s : Finset ι} (one_le_q : 1 ≤ q) (q_le_p : q ≤ p) :
     eLorentzNorm (∑ i ∈ s, f i) p q μ ≤ ∑ i ∈ s, eLorentzNorm (f i) p q μ := by
