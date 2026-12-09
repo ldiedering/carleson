@@ -203,9 +203,9 @@ lemma rearrangement_indicator_const {ε} [TopologicalSpace ε] [ESeminormedAddMo
   rearrangement (s.indicator (Function.const _ a)) x μ
     = ((Set.Iio (μ s)).indicator (Function.const _ ‖a‖ₑ) x) := by
   unfold rearrangement
-  simp_rw [distribution_indicator_const]
+  simp_rw [← Function.const_def, distribution_indicator_const]
   unfold Set.indicator
-  simp only [Set.mem_Iio, Function.const_apply]
+  simp only [Set.mem_Iio]
   split_ifs with h
   · apply le_antisymm
     · apply sInf_le

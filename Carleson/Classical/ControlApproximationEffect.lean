@@ -191,7 +191,7 @@ lemma control_approximation_effect {δ ε : ℝ≥0} (δpos : 0 < δ)
           _ = ε := by simp
       · rw [← distribution_mul (by simp) (by simp)]
         simp only [nonpos_iff_eq_zero]
-        rw [Function.const_def, distribution_const, Set.indicator_of_notMem]
+        rw [distribution_const, Set.indicator_of_notMem]
         simp only [enorm_eq_self, Set.mem_Iio, not_lt]
         have hp' : (1 : ENNReal) ≤ p := by simp [hp.1.le]
         apply (eLpNorm_le_eLpNorm_mul_rpow_measure_univ hp' g_measurable.restrict).trans

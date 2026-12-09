@@ -205,7 +205,8 @@ theorem HasRestrictedWeakType.hasRestrictedWeakType'_nnreal
             _ = ∫⁻ (t : ℝ≥0), (if t < a then μ s else distribution f (t - a) μ) ^ p.toReal⁻¹ := by
               congr with t
               congr
-              rw [distribution_indicator_add_of_support_subset_nnreal (μ := μ) hfs]
+              rw [← Function.const_def,
+                distribution_indicator_add_of_support_subset_nnreal (μ := μ) hfs]
               simp only [ENNReal.coe_lt_coe]
             _ = ∫⁻ (t : ℝ≥0), if t < a then μ s ^ p.toReal⁻¹ else distribution f (t - a) μ ^ p.toReal⁻¹ := by
               simp only [ite_pow]
