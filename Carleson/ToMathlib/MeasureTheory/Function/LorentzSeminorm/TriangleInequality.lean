@@ -29,7 +29,7 @@ variable {α ε : Type*} {m : MeasurableSpace α}
   {p q : ℝ≥0∞} {μ : Measure α} {f g : α → ε}
 
 open ENNReal in
-theorem eLorentzNorm_add_le_two_rpow_mul [ContinuousAdd ε] :
+private theorem eLorentzNorm_add_le_two_rpow_mul [ContinuousAdd ε] :
     eLorentzNorm (f + g) p q μ ≤
       2 ^ p.toReal⁻¹ * LpAddConst q * (eLorentzNorm f p q μ + eLorentzNorm g p q μ) := by
   have hC : 2 ^ p.toReal⁻¹ * LpAddConst q ≠ 0 :=
@@ -92,11 +92,11 @@ theorem eLorentzNorm_add_le_two_rpow_mul [ContinuousAdd ε] :
         eLorentzNorm'_eq_eLpNorm_rearrangement p_zero p_top]
 
 /-- The function `k` in the proof of Theorem 6.7 in https://doi.org/10.1007/978-3-319-30034-4 -/
-noncomputable def lorentzHelper (f : α → ε) (p q : ℝ≥0∞) (μ : Measure α) : ℝ≥0 → ℝ≥0∞ :=
+private noncomputable def lorentzHelper (f : α → ε) (p q : ℝ≥0∞) (μ : Measure α) : ℝ≥0 → ℝ≥0∞ :=
   eLorentzNorm' f p q μ ^ (1 - q.toReal) •
     (fun (t : ℝ≥0) ↦ (t ^ (p⁻¹.toReal - q⁻¹.toReal) * rearrangement f t μ) ^ (q.toReal - 1))
 
-lemma eLpNorm_lorentzHelper (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
+private lemma eLpNorm_lorentzHelper (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
     (one_le_q : 1 ≤ q) (q_ne_top : q ≠ ⊤)
     (hf : eLorentzNorm' f p q μ ≠ 0) (hf' : eLorentzNorm' f p q μ ≠ ⊤) :
     eLpNorm (lorentzHelper f p q μ) q.conjExponent = 1 := by
@@ -147,25 +147,12 @@ lemma eLpNorm_lorentzHelper (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
     rw [hf', ENNReal.top_rpow_of_pos]
     exact inv_pos.mpr (ENNReal.toReal_pos q_ne_zero q_ne_top)
 
-theorem antitone_rpow_inv_sub_inv (q_le_p : q ≤ p) (q_zero : q ≠ 0) :
-    Antitone fun (x : ℝ≥0) ↦ (ENNReal.ofNNReal x) ^ (p.toReal⁻¹ - q.toReal⁻¹) := by
-  have p_zero : p ≠ 0 := by
-    aesop
-  intro x y h
-  dsimp only
-  apply ENNReal.rpow_le_rpow_of_nonpos _ (by simpa)
-  simp only [tsub_le_iff_right, zero_add]
-  by_cases p_top : p = ⊤
-  · rw [p_top]
-    simp
-  have q_top : q ≠ ⊤ := by
-    aesop
-  rw [inv_le_inv₀]
-  · rwa [ENNReal.toReal_le_toReal q_top p_top]
-  · exact ENNReal.toReal_pos p_zero p_top
-  · exact ENNReal.toReal_pos q_zero q_top
+private theorem antitone_rpow_inv_sub_inv (q_le_p : q ≤ p) (q_ne_zero : q ≠ 0) :
+    Antitone fun x : ℝ≥0 ↦ (x : ℝ≥0∞) ^ (p.toReal⁻¹ - q.toReal⁻¹) := fun _ _ h ↦
+  ENNReal.rpow_le_rpow_of_nonpos
+    (by linarith [ENNReal.toReal_inv_sub_toReal_inv_nonneg q_ne_zero q_le_p]) (by exact_mod_cast h)
 
-lemma antitone_lorentzHelper (hq : 1 ≤ q) (q_le_p : q ≤ p) (p_top : p ≠ ⊤) :
+private lemma antitone_lorentzHelper (hq : 1 ≤ q) (q_le_p : q ≤ p) (p_top : p ≠ ⊤) :
     Antitone (lorentzHelper f p q μ) := by
   intro x y h
   simp only [lorentzHelper, ENNReal.toReal_inv, Pi.smul_apply, smul_eq_mul]
@@ -177,11 +164,11 @@ lemma antitone_lorentzHelper (hq : 1 ≤ q) (q_le_p : q ≤ p) (p_top : p ≠ �
     · apply rearrangement_antitone' (by simpa)
 
 @[fun_prop]
-lemma lorentzHelper_measurable : Measurable (lorentzHelper f p q μ) := by
+private lemma lorentzHelper_measurable : Measurable (lorentzHelper f p q μ) := by
   rw [lorentzHelper]
   fun_prop
 
-lemma eLorentzNorm'_eq_lintegral_lorentzHelper_mul (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
+private lemma eLorentzNorm'_eq_lintegral_lorentzHelper_mul (p_ne_zero : p ≠ 0) (p_ne_top : p ≠ ⊤)
     (hq : 1 ≤ q) (q_ne_top : q ≠ ⊤) (f_ne_top : eLorentzNorm' f p q μ ≠ ⊤) :
     eLorentzNorm' f p q μ =
       eLpNorm (lorentzHelper f p q μ *

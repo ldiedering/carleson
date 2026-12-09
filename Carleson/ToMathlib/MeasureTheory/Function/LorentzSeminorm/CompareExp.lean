@@ -98,7 +98,8 @@ lemma lintegral_rpow_le_iSup_rpow_mul_lintegral_rpow {β : Type*} [MeasurableSpa
     _ ≤ (⨆ x, h x) ^ (b - a) * h x ^ a :=
       mul_le_mul_left (ENNReal.rpow_le_rpow (le_iSup h x) (sub_nonneg.mpr hab)) _
 
-lemma toReal_inv_sub_toReal_inv_nonneg {r₁ r₂ : ℝ≥0∞} (r₁_ne_zero : r₁ ≠ 0) (hr : r₁ ≤ r₂) :
+lemma _root_.ENNReal.toReal_inv_sub_toReal_inv_nonneg {r₁ r₂ : ℝ≥0∞} (r₁_ne_zero : r₁ ≠ 0)
+    (hr : r₁ ≤ r₂) :
     0 ≤ r₁.toReal⁻¹ - r₂.toReal⁻¹ := by
   rcases eq_or_ne r₂ ∞ with rfl | r₂_ne_top
   · simp
@@ -125,7 +126,7 @@ theorem eLorentzNorm'_le_eLorentzNorm'_of_exponent_le_right {f : α → ε} {r�
   have hR₁ : 0 < R₁ := ENNReal.toReal_pos r₁_ne_zero r₁_ne_top
   set E := eLpNorm g r₁ ν with E_def
   set c := R₁⁻¹ - r₂.toReal⁻¹
-  have hc : 0 ≤ c := toReal_inv_sub_toReal_inv_nonneg r₁_ne_zero hr
+  have hc : 0 ≤ c := ENNReal.toReal_inv_sub_toReal_inv_nonneg r₁_ne_zero hr
   have hS : ⨆ t, g t ≤ r₁ ^ R₁⁻¹ * E :=
     iSup_le (mul_le_rpow_mul_eLpNorm_withDensity_inv hφ r₁_ne_zero r₁_ne_top)
   -- the constant: `(r₁ / p) ^ c * p ^ (1 / r₁) = r₁ ^ c * p ^ (1 / r₂)`
@@ -179,7 +180,7 @@ theorem eLorentzNorm_le_eLorentzNorm_of_exponent_le_right [TopologicalSpace ε] 
     {r₁ r₂ : ℝ≥0∞} (p_ne_top : p ≠ ∞) (r₁_ne_zero : r₁ ≠ 0) (hr : r₁ ≤ r₂) :
     eLorentzNorm f p r₂ μ
       ≤ (r₁ / p) ^ (r₁.toReal⁻¹ - r₂.toReal⁻¹) * eLorentzNorm f p r₁ μ := by
-  have hc := toReal_inv_sub_toReal_inv_nonneg r₁_ne_zero hr
+  have hc := ENNReal.toReal_inv_sub_toReal_inv_nonneg r₁_ne_zero hr
   have hC : (r₁ / p) ^ (r₁.toReal⁻¹ - r₂.toReal⁻¹) ≠ 0 := by
     simp [ENNReal.rpow_eq_zero_iff, ENNReal.div_eq_zero_iff, r₁_ne_zero, p_ne_top, hc.not_gt]
   by_cases hf : AEStronglyMeasurable f μ; swap
@@ -212,7 +213,7 @@ lemma MemLorentz.mono_exponent_right [TopologicalSpace ε] {r₁ r₂ : ℝ≥0�
   · simp [p_zero, meas]
   refine (eLorentzNorm_le_eLorentzNorm_of_exponent_le_right p_top r₁_pos.ne' r₁_le_r₂).trans_lt
     (ENNReal.mul_lt_top ?_ hf)
-  exact ENNReal.rpow_lt_top_of_nonneg (toReal_inv_sub_toReal_inv_nonneg r₁_pos.ne' r₁_le_r₂)
+  exact ENNReal.rpow_lt_top_of_nonneg (ENNReal.toReal_inv_sub_toReal_inv_nonneg r₁_pos.ne' r₁_le_r₂)
     (ENNReal.div_ne_top r₁_ne_top p_zero)
 
 /-- A function in `L^{p,q}` with `p ≠ 0` and `q ≠ 0` is almost everywhere finite. -/
