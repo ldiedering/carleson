@@ -1,6 +1,7 @@
 module
 
-public import Carleson.ToMathlib.Distribution
+public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.Basic
+public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.Continuity
 public import Carleson.ToMathlib.MeasureTheory.Function.LpNorm.Misc
 public import Carleson.ToMathlib.MeasureTheory.Function.StronglyMeasurable.AEStronglyMeasurable
 public import Carleson.ToMathlib.Topology.ContinuousOn

@@ -64,7 +64,6 @@ public import Carleson.ToMathlib.BoundedFiniteSupport
 public import Carleson.ToMathlib.CoveredByBalls
 public import Carleson.ToMathlib.Data.ENNReal
 public import Carleson.ToMathlib.Data.NNReal
-public import Carleson.ToMathlib.Distribution
 public import Carleson.ToMathlib.ENorm
 public import Carleson.ToMathlib.HardyLittlewood
 public import Carleson.ToMathlib.HasType
@@ -72,6 +71,10 @@ public import Carleson.ToMathlib.IntegralBallContinuity
 public import Carleson.ToMathlib.LorentzType
 public import Carleson.ToMathlib.MeasureTheory.Constructions.BorelSpace.Metric
 public import Carleson.ToMathlib.MeasureTheory.Function.AEEqFun
+public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.Basic
+public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.ChebyshevMarkov
+public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.Continuity
+public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.Defs
 public import Carleson.ToMathlib.MeasureTheory.Function.L1Integrable
 public import Carleson.ToMathlib.MeasureTheory.Function.LocallyIntegrable
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Basic
@@ -80,8 +83,8 @@ public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Defs
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Indicator
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Rearrangement
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.SMul
-public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Trim
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.TriangleInequality
+public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSeminorm.Trim
 public import Carleson.ToMathlib.MeasureTheory.Function.LorentzSpace.Basic
 public import Carleson.ToMathlib.MeasureTheory.Function.LpNorm.Misc
 public import Carleson.ToMathlib.MeasureTheory.Function.LpSeminorm.Basic
@@ -115,6 +118,7 @@ public import Carleson.ToMathlib.MinLayer
 public import Carleson.ToMathlib.Misc
 public import Carleson.ToMathlib.Order.CompleteLattice.Basic
 public import Carleson.ToMathlib.Order.ConditionallyCompleteLattice.Basic
+public import Carleson.ToMathlib.Probability.IdentDistrib
 public import Carleson.ToMathlib.RealInterpolation.InterpolatedExponents
 public import Carleson.ToMathlib.RealInterpolation.LorentzInterpolation
 public import Carleson.ToMathlib.RealInterpolation.Main
