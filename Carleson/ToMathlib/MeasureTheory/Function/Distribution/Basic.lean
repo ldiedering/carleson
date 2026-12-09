@@ -17,7 +17,8 @@ public import Mathlib.MeasureTheory.Measure.Prod
 * Relation with the essential supremum: `distribution_eq_zero_iff`,
   `eLpNormEssSup_eq_sInf_distribution`.
 * Sums and products: `distribution_le_add_of_ae`, `distribution_add_le`,
-  `distribution_add_of_disjoint_support`; scalars: `distribution_const_smul`.
+  `distribution_add_of_disjoint_support`; scalars: `distribution_const_smul`; monotone limits:
+  `distribution_iSup`.
 * Indicators and constants: `distribution_indicator_eq`, `distribution_indicator_const`,
   `distribution_const`.
 * Operations on the measure: `distribution_smul_measure`, `distribution_add_measure`,
@@ -338,6 +339,16 @@ end SMul
 section ENNReal
 
 variable {f : α → ℝ≥0∞}
+
+/-- The distribution function of the supremum of a monotone sequence is the supremum of the
+distribution functions. -/
+lemma distribution_iSup {fs : ℕ → α → ℝ≥0∞} (hfs : Monotone fs) :
+    distribution (fun x ↦ ⨆ n, fs n x) t μ = ⨆ n, distribution (fs n) t μ := by
+  simp only [distribution, enorm_eq_self]
+  rw [← (show Monotone fun n ↦ {x | t < fs n x} from
+    fun _ _ h _ hx ↦ hx.trans_le (hfs h _)).measure_iUnion]
+  congr 1 with x
+  simp [lt_iSup_iff]
 
 lemma distribution_div_const {a : ℝ≥0∞} (h : a ≠ ⊤ ∨ t ≠ 0) (h' : a ≠ 0 ∨ t ≠ ⊤) :
     distribution (fun x ↦ f x / a) t μ = distribution f (a * t) μ := by
