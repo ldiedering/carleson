@@ -69,8 +69,6 @@ lemma distribution_mono {g : α → ε'} (h₁ : ∀ᵐ x ∂μ, ‖f x‖ₑ �
     distribution f s μ ≤ distribution g t μ :=
   (distribution_mono_enorm_ae h₁).trans (distribution_mono_right h₂)
 
---TODO: monotonicity in the measure?
-
 lemma distribution_congr_ae (h : f =ᵐ[μ] g) :
     distribution f t μ = distribution g t μ := by
   apply measure_congr
@@ -89,8 +87,8 @@ lemma distribution_enorm (f : α → ε) : distribution (‖f ·‖ₑ) t μ = d
 /-! ### Relation with the essential supremum -/
 
 lemma distribution_eq_zero_iff : distribution f t μ = 0 ↔ eLpNormEssSup f μ ≤ t := by
-  rw [eLpNormEssSup, essSup_le_iff, ae_iff]
-  simp [distribution]
+  rw [eLpNormEssSup, essSup_le_iff, ae_iff, distribution]
+  simp
 
 lemma distribution_eLpNormEssSup : distribution f (eLpNormEssSup f μ) μ = 0 :=
   meas_essSup_lt
@@ -335,8 +333,8 @@ distribution functions. -/
 lemma distribution_iSup {fs : ℕ → α → ℝ≥0∞} (hfs : Monotone fs) :
     distribution (fun x ↦ ⨆ n, fs n x) t μ = ⨆ n, distribution (fs n) t μ := by
   simp only [distribution, enorm_eq_self]
-  rw [← (show Monotone fun n ↦ {x | t < fs n x} from
-    fun _ _ h _ hx ↦ hx.trans_le (hfs h _)).measure_iUnion]
+  have : Monotone fun n ↦ {x | t < fs n x} := fun _ _ h _ hx ↦ hx.trans_le (hfs h _)
+  rw [← this.measure_iUnion]
   congr 1 with x
   simp [lt_iSup_iff]
 
