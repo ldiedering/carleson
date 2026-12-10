@@ -1,6 +1,7 @@
 module
 
 public import Carleson.ToMathlib.MeasureTheory.Function.Distribution.Defs
+public import Carleson.ToMathlib.MeasureTheory.Function.EssSup
 public import Carleson.ToMathlib.MeasureTheory.OuterMeasure.AE
 public import Mathlib.Analysis.Normed.Operator.Bilinear
 public import Mathlib.Analysis.SpecialFunctions.Pow.NNReal
@@ -55,14 +56,9 @@ lemma distribution_const {a : ε} :
 @[gcongr only]
 lemma distribution_mono_enorm_ae {g : α → ε'} (h : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ ‖g x‖ₑ) :
     distribution f t μ ≤ distribution g t μ := by
-  have h₀ : {x | t < ‖f x‖ₑ} \ {x | t < ‖g x‖ₑ} ⊆ {x | ¬‖f x‖ₑ ≤ ‖g x‖ₑ} := fun x ↦ by
-    simp_rw [Set.mem_sdiff, mem_ofPred_eq, not_lt, not_le, and_imp]
-    intro i₁ i₂; simpa using i₂.trans_lt i₁
-  calc
-    _ ≤ μ ({x | t < ‖f x‖ₑ} ∩ {x | t < ‖g x‖ₑ})
-      + μ ({x | t < ‖f x‖ₑ} \ {x | t < ‖g x‖ₑ}) := measure_le_inter_add_sdiff μ _ _
-    _ = μ ({x | t < ‖f x‖ₑ} ∩ {x | t < ‖g x‖ₑ}) := by rw [measure_mono_null h₀ h, add_zero]
-    _ ≤ _ := by apply measure_mono; simp
+  apply measure_mono_ae
+  filter_upwards [h] with x hx hfx
+  order
 
 lemma distribution_mono_enorm {g : α → ε'} (h : ∀ x, ‖f x‖ₑ ≤ ‖g x‖ₑ) :
     distribution f t μ ≤ distribution g t μ :=
@@ -72,6 +68,8 @@ lemma distribution_mono_enorm {g : α → ε'} (h : ∀ x, ‖f x‖ₑ ≤ ‖g
 lemma distribution_mono {g : α → ε'} (h₁ : ∀ᵐ x ∂μ, ‖f x‖ₑ ≤ ‖g x‖ₑ) (h₂ : t ≤ s) :
     distribution f s μ ≤ distribution g t μ :=
   (distribution_mono_enorm_ae h₁).trans (distribution_mono_right h₂)
+
+--TODO: monotonicity in the measure?
 
 lemma distribution_congr_ae (h : f =ᵐ[μ] g) :
     distribution f t μ = distribution g t μ := by
@@ -91,16 +89,8 @@ lemma distribution_enorm (f : α → ε) : distribution (‖f ·‖ₑ) t μ = d
 /-! ### Relation with the essential supremum -/
 
 lemma distribution_eq_zero_iff : distribution f t μ = 0 ↔ eLpNormEssSup f μ ≤ t := by
-  rw [distribution, eLpNormEssSup]
-  rw [← compl_compl {x | t < ‖f x‖ₑ}, ← mem_ae_iff, compl_def]
-  simp only [mem_ofPred_eq, not_lt]
-  constructor
-  · intro h
-    apply essSup_le_of_ae_le _
-    filter_upwards [h] using by simp
-  · rw [essSup]
-    intro h
-    filter_upwards [ENNReal.eventually_le_limsup ..] with x hx using hx.trans h
+  rw [eLpNormEssSup, essSup_le_iff, ae_iff]
+  simp [distribution]
 
 lemma distribution_eLpNormEssSup : distribution f (eLpNormEssSup f μ) μ = 0 :=
   meas_essSup_lt
